@@ -9,7 +9,7 @@ import {
 } from "@firebase/rules-unit-testing";
 import {
     doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection, getDocs,
-    query, where, Timestamp,
+    query, where, Timestamp, serverTimestamp,
 } from "firebase/firestore";
 
 //Emulator address is taken from FIRESTORE_EMULATOR_HOST, set by "firebase emulators:exec"
@@ -55,6 +55,14 @@ async function seed() {
         await setDoc(doc(db, "reservations", "R1"), { clientId: "clientA", trainerId: "trainerT", status: "confirmed" });
         await setDoc(doc(db, "reservations", "R2"), { clientId: "clientB", trainerId: "trainerU", status: "confirmed" });
         await setDoc(doc(db, "payments", "P1"), { reservationId: "R1", status: "succeeded" });
+
+        await setDoc(doc(db, "conversations", "R1"), {
+            reservationId: "R1", clientId: "clientA", trainerId: "trainerT", clientName: "C A", trainerName: "T T",
+            date: "2030-01-01", startTime: "10:00", endTime: "11:00",
+            lastMessage: "Hi", lastMessageAt: ts(now), lastSenderId: "clientA",
+            unreadClient: 2, unreadTrainer: 1,
+        });
+        await setDoc(doc(db, "conversations", "R1", "messages", "M1"), { senderId: "clientA", text: "Hi", imagePath: null, createdAt: ts(now) });
     });
 }
 
@@ -118,6 +126,29 @@ const cases = [
     ["Admin reads payments", "allow", (db) => getDoc(doc(db, "payments", "P1")), "admin"],
     ["Admin changes a reservation directly", "deny", (db) => updateDoc(doc(db, "reservations", "R1"), { status: "cancelled" }), "admin"],
     ["Admin changes a user's role", "deny", (db) => updateDoc(doc(db, "users", "clientA"), { role: "admin" }), "admin"],
+
+    //Chat (conversation ID = reservation ID, messages are written only by the sendMessage function)
+    ["Client reads own conversation", "allow", (db) => getDoc(doc(db, "conversations", "R1")), "clientA"],
+    ["Trainer reads own conversation", "allow", (db) => getDoc(doc(db, "conversations", "R1")), "trainerT"],
+    ["Other client reads a conversation", "deny", (db) => getDoc(doc(db, "conversations", "R1")), "clientB"],
+    ["Other trainer reads a conversation", "deny", (db) => getDoc(doc(db, "conversations", "R1")), "trainerU"],
+    ["Admin reads a conversation", "deny", (db) => getDoc(doc(db, "conversations", "R1")), "admin"],
+    ["Client queries own conversations", "allow", (db) => getDocs(query(collection(db, "conversations"), where("clientId", "==", "clientA"))), "clientA"],
+    ["Client queries all conversations", "deny", (db) => getDocs(collection(db, "conversations")), "clientA"],
+    ["Client creates a conversation directly", "deny", (db) => setDoc(doc(db, "conversations", "R2"), { reservationId: "R2", clientId: "clientB", trainerId: "trainerU", unreadClient: 0, unreadTrainer: 0 }), "clientB"],
+    ["Client resets own unread counter", "allow", (db) => updateDoc(doc(db, "conversations", "R1"), { unreadClient: 0 }), "clientA"],
+    ["Trainer resets own unread counter", "allow", (db) => updateDoc(doc(db, "conversations", "R1"), { unreadTrainer: 0 }), "trainerT"],
+    ["Client resets the unread counter of the trainer", "deny", (db) => updateDoc(doc(db, "conversations", "R1"), { unreadTrainer: 0 }), "clientA"],
+    ["Client sets own unread counter above zero", "deny", (db) => updateDoc(doc(db, "conversations", "R1"), { unreadClient: 5 }), "clientA"],
+    ["Client edits the conversation preview", "deny", (db) => updateDoc(doc(db, "conversations", "R1"), { lastMessage: "Fake" }), "clientA"],
+    ["Participant deletes a conversation", "deny", (db) => deleteDoc(doc(db, "conversations", "R1")), "clientA"],
+    ["Participant reads messages", "allow", (db) => getDocs(collection(db, "conversations", "R1", "messages")), "trainerT"],
+    ["Other client reads messages", "deny", (db) => getDocs(collection(db, "conversations", "R1", "messages")), "clientB"],
+    ["Guest reads messages", "deny", (db) => getDocs(collection(db, "conversations", "R1", "messages")), null],
+    ["Participant writes a message directly", "deny", (db) => addDoc(collection(db, "conversations", "R1", "messages"), { senderId: "clientA", text: "Hello", imagePath: null, createdAt: serverTimestamp() }), "clientA"],
+    ["Non-participant writes a message directly", "deny", (db) => addDoc(collection(db, "conversations", "R1", "messages"), { senderId: "clientB", text: "Hello", imagePath: null, createdAt: serverTimestamp() }), "clientB"],
+    ["Participant edits a message", "deny", (db) => updateDoc(doc(db, "conversations", "R1", "messages", "M1"), { text: "Edited" }), "clientA"],
+    ["Participant deletes a message", "deny", (db) => deleteDoc(doc(db, "conversations", "R1", "messages", "M1")), "clientA"],
 
     //Not signed in
     ["Guest reads active location", "allow", (db) => getDoc(doc(db, "locations", "L1")), null],

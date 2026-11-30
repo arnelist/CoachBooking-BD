@@ -19,7 +19,14 @@
       }
     },
     "plugins": [
-      ["@stripe/stripe-react-native", { "enableGooglePay": false }]
+      ["@stripe/stripe-react-native", { "enableGooglePay": false }],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "CoachBooking needs access to your photos to send them in chat.",
+          "cameraPermission": "CoachBooking needs access to your camera to send photos in chat."
+        }
+      ]
     ]
   }
 }

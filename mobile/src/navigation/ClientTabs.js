@@ -8,6 +8,9 @@ import ClientReservationsScreen from "../screens/ClientReservationsScreen";
 import ClientProfileScreen from "../screens/ClientProfileScreen";
 import ClientCheckoutScreen from "../screens/ClientCheckoutScreen";
 import ClientCheckInScreen from "../screens/ClientCheckInScreen";
+import MessagesStack from "./MessagesStack";
+import { useAuth } from "../context/AuthContext";
+import { useConversations } from "../hooks/useConversations";
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -15,6 +18,7 @@ const Stack = createNativeStackNavigator();
 const ICONS = {
     Book: "search-outline",
     Reservations: "calendar-outline",
+    Messages: "chatbubbles-outline",
     Profile: "person-outline",
 };
 
@@ -64,6 +68,9 @@ function ReservationsStack() {
 }
 
 export default function ClientTabs() {
+    const { user, profile } = useAuth();
+    const { unreadTotal } = useConversations(user.uid, profile.role);
+
     return (
         <Tab.Navigator
             screenOptions={({ route }) => ({
@@ -83,6 +90,11 @@ export default function ClientTabs() {
                 name="Reservations"
                 component={ReservationsStack}
                 options={{ headerShown: false }}
+            />
+            <Tab.Screen
+                name="Messages"
+                component={MessagesStack}
+                options={{ headerShown: false, tabBarBadge: unreadTotal > 0 ? unreadTotal : undefined }}
             />
             <Tab.Screen
                 name="Profile" 

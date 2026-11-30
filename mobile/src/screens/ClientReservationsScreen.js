@@ -4,6 +4,8 @@ import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "../services/firebase";
 import { useAuth } from "../context/AuthContext";
 import { cancelReservation } from "../services/reservations";
+import { openConversation } from "../services/chat";
+import { useConversations } from "../hooks/useConversations";
 import ReservationBadges from "../components/ReservationBadges";
 import { formatPrice } from "../utils/price";
 import { authErrorMessage } from "../utils/authErrors";
@@ -13,14 +15,21 @@ const CANCEL_HOURS = 24;
 //pending and expired are unfinished bookings, not shown to the client
 const VISIBLE = ["confirmed", "checkedIn", "noShow", "cancelled"];
 
+//New messages can be sent only for an active paid reservation (the server checks it too)
+const isChatActive = (r, now) => ["confirmed", "checkedIn"].includes(r.status) && r.endAt.toMillis() > now;
+
 export default function ClientReservationsScreen({ navigation }) {
-    const { user } = useAuth();
+    const { user, profile } = useAuth();
+    const { conversations } = useConversations(user.uid, profile.role);
+    //Reservations that already have a chat with messages
+    const chatIds = useMemo(() => new Set(conversations.map((c) => c.id)), [conversations]);
     const [reservations, setReservations] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [tab, setTab] = useState("upcoming");
     const [now, setNow] = useState(Date.now());
     const [cancellingId, setCancellingId] = useState(null);
+    const [openingChatId, setOpeningChatId] = useState(null);
 
     //Real-time, status changes from the server appear instantly
     useEffect(() => {
@@ -86,6 +95,19 @@ export default function ClientReservationsScreen({ navigation }) {
         }
     }
 
+    //Server creates the conversation if needed, then the Messages tab opens it
+    async function handleMessage(id) {
+        setOpeningChatId(id);
+        try {
+            const conversationId = await openConversation(id);
+            navigation.navigate("Messages", { screen: "Chat", params: { conversationId }, initial: false });
+        } catch (e) {
+            Alert.alert("Could not open chat", authErrorMessage(e));
+        } finally {
+            setOpeningChatId(null);
+        }
+    }
+
     if (loading) {
         return (
             <View style={styles.center}>
@@ -147,6 +169,23 @@ export default function ClientReservationsScreen({ navigation }) {
                                 Can't be cancelled less than {CANCEL_HOURS} h before the start.
                             </Text>
                         ) : null}
+
+                        {/* Write to an active reservation, or read the history of a finished or cancelled one */}
+                        {(isChatActive(item, now) || chatIds.has(item.id)) && (
+                            <Pressable
+                                style={[styles.outline, openingChatId !== null && styles.disabled]}
+                                onPress={() => handleMessage(item.id)}
+                                disabled={openingChatId !== null}
+                            >
+                                {openingChatId === item.id ? (
+                                    <ActivityIndicator />
+                                ) : (
+                                    <Text style={styles.outlineText}>
+                                        {isChatActive(item, now) ? "Message trainer" : "View messages"}
+                                    </Text>
+                                )}
+                            </Pressable>
+                        )}
                     </View>
                 )}
             />

@@ -13,5 +13,22 @@ service firebase.storage {
         && request.resource.contentType == "application/pdf";
       allow delete: if request.auth != null && request.auth.uid == uid;
     }
+
+    //Chat photos: only the two participants of the conversation can upload and view them.
+    //The photo stays after upload (chat history), sendMessage checks that the chat is still open
+    match /chats/{conversationId}/{file} {
+      function inConversation() {
+        let conversation = firestore.get(/databases/(default)/documents/conversations/$(conversationId)).data;
+        return request.auth != null
+          && (conversation.clientId == request.auth.uid || conversation.trainerId == request.auth.uid);
+      }
+
+      allow read: if inConversation();
+      allow create: if inConversation()
+        && file.matches("[A-Za-z0-9_-]{8,64}[.]jpg")
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType == "image/jpeg";
+      allow update, delete: if false;
+    }
   }
 }

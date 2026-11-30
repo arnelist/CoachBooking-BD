@@ -7,6 +7,9 @@ import TrainerRescheduleScreen from "../screens/TrainerRescheduleScreen";
 import TrainerCancelScreen from "../screens/TrainerCancelScreen";
 import TrainerProfileScreen from "../screens/TrainerProfileScreen";
 import TrainerCheckInScreen from "../screens/TrainerCheckInScreen";
+import MessagesStack from "./MessagesStack";
+import { useAuth } from "../context/AuthContext";
+import { useConversations } from "../hooks/useConversations";
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -14,6 +17,7 @@ const Stack = createNativeStackNavigator();
 const ICONS = {
     Schedule: "calendar-outline",
     Reservations: "list-outline",
+    Messages: "chatbubbles-outline",
     Profile: "person-outline",
 };
 
@@ -46,6 +50,9 @@ function ReservationStack() {
 }
 
 export default function TrainerTabs() {
+    const { user, profile } = useAuth();
+    const { unreadTotal } = useConversations(user.uid, profile.role);
+
     return (
         <Tab.Navigator
             screenOptions={({ route }) => ({
@@ -58,6 +65,11 @@ export default function TrainerTabs() {
         >
             <Tab.Screen name="Schedule" component={TrainerScheduleScreen} />
             <Tab.Screen name="Reservations" component={ReservationStack} options={{ headerShown: false }} />
+            <Tab.Screen
+                name="Messages"
+                component={MessagesStack}
+                options={{ headerShown: false, tabBarBadge: unreadTotal > 0 ? unreadTotal : undefined }}
+            />
             <Tab.Screen name="Profile" component={TrainerProfileScreen} />
         </Tab.Navigator>
     );

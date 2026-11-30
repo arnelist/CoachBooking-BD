@@ -70,6 +70,33 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    //conversations (one per reservation): created by Cloud Functions, only the two participants can read them.
+    //A participant can only reset their own unread counter. Messages are written only by Cloud Functions
+    match /conversations/{cid} {
+      allow read: if signedIn()
+        && (resource.data.clientId == request.auth.uid || resource.data.trainerId == request.auth.uid);
+      allow update: if signedIn() && (
+        (resource.data.clientId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["unreadClient"])
+          && request.resource.data.unreadClient == 0)
+        || (resource.data.trainerId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["unreadTrainer"])
+          && request.resource.data.unreadTrainer == 0));
+      allow create, delete: if false;
+
+      //messages: participants read them, sendMessage (Cloud Function) is the only way to write
+      match /messages/{mid} {
+        function isParticipant() {
+          let conversation = get(/databases/$(database)/documents/conversations/$(cid)).data;
+          return signedIn()
+            && (conversation.clientId == request.auth.uid || conversation.trainerId == request.auth.uid);
+        }
+
+        allow read: if isParticipant();
+        allow write: if false;
+      }
+    }
+
     //payments: written by Cloud Functions, visible to admin
     match /payments/{id} {
       allow read: if isAdmin();

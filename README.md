@@ -4,6 +4,7 @@ A booking and management system for personal training sessions, built as a thesi
 
 - **Clients** book a free time slot with a trainer, pay by card, cancel up to 24 h before the start and check in by scanning a QR code.
 - **Trainers** register with a CV, manage their weekly schedule, reschedule or cancel reservations and mark attendance.
+- **Clients and trainers** can chat in real time, with photos from the camera or library, while a paid reservation is active. After the session ends or the reservation is cancelled, the chat is read-only.
 - **Administrators** approve trainer registrations, manage locations and trainers, and can delete a trainer together with refunds.
 
 A booked time slot is held for 10 minutes until the payment succeeds. A reservation is confirmed only by a signed Stripe webhook event, so every confirmed reservation has a successful payment. All times use the Europe/Vilnius time zone.
@@ -12,7 +13,7 @@ A booked time slot is held for 10 minutes until the payment succeeds. A reservat
 
 | Part                      | Technologies                                                                                                        |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Mobile app (`mobile`)     | React Native 0.88, Expo SDK 58, React Navigation, Stripe React Native, expo-camera                                  |
+| Mobile app (`mobile`)     | React Native 0.88, Expo SDK 58, React Navigation, Stripe React Native, expo-camera, expo-image-picker              |
 | Admin panel (`admin-web`) | React 19, Vite, react-router-dom                                                                                    |
 | Server (`functions`)      | Cloud Functions for Firebase (2nd gen, Node.js 24), Stripe                                                          |
 | Backend services          | Firebase Authentication, Cloud Firestore, Cloud Storage, Cloud Scheduler, Secret Manager (region `europe-central2`) |
@@ -24,9 +25,10 @@ A booked time slot is held for 10 minutes until the payment succeeds. A reservat
 │   └── src/
 │       ├── components/  Reusable UI components
 │       ├── context/     Authentication and profile state
+│       ├── hooks/       Live conversation list and unread counter
 │       ├── navigation/  Screen sets by user role
-│       ├── screens/     Login, client and trainer screens
-│       ├── services/    Firebase, timeslot, reservation and file services
+│       ├── screens/     Login, client, trainer and chat screens
+│       ├── services/    Firebase, timeslot, reservation, chat and file services
 │       └── utils/       Date, price, error message and network helpers
 ├── admin-web/           Admin panel (React, Vite)
 │   └── src/
@@ -123,7 +125,7 @@ For payments, use Stripe test cards, for example `4242 4242 4242 4242` with any 
 
 ## Tests
 
-The Firestore security rules are tested on the local Firestore emulator with a demo project, so real data is never used. The tests try 48 allowed and forbidden actions as a client, a trainer, an administrator and a signed-out user.
+The Firestore security rules are tested on the local Firestore emulator with a demo project, so real data is never used. The tests try 69 allowed and forbidden actions as a client, a trainer, an administrator and a signed-out user.
 
 ```bash
 cd tests

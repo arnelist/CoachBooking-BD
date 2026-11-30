@@ -31,6 +31,13 @@ export function nowMinutes() {
     return p.hour * 60 + p.minute;
 }
 
+//Today: "14:05", other days: "Nov 28"
+export function formatMessageTime(date) {
+    const p = vilniusParts(date);
+    if (toDateKey(date) === toDateKey(new Date())) return `${pad(p.hour)}:${pad(p.minute)}`;
+    return `${MONTHS[p.month - 1]} ${p.day}`;
+}
+
 //Today and "count -1" days ahead in Vilnius
 export function getNextDays(count) {
     const today = vilniusParts(new Date());

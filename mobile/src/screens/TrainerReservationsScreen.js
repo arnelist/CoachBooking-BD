@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { View, Text, Pressable, FlatList, ActivityIndicator, StyleSheet } from "react-native";
+import { View, Text, Pressable, FlatList, ActivityIndicator, Alert, StyleSheet } from "react-native";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "../services/firebase";
 import { useAuth } from "../context/AuthContext";
@@ -8,6 +8,8 @@ import Select from "../components/Select";
 import ReservationBadges from "../components/ReservationBadges";
 import { getNextDays } from "../utils/dates";
 import { authErrorMessage } from "../utils/authErrors";
+import { openConversation } from "../services/chat";
+import { useConversations } from "../hooks/useConversations";
 
 //pending and expired are unfinished bookings, the Schedule tab shows them as "Payment pending"
 const VISIBLE = ["confirmed", "checkedIn", "noShow", "cancelled"];
@@ -20,14 +22,21 @@ const STATUS_OPTIONS = [
     { value: "cancelled", label: "Cancelled" },
 ];
 
+//New messages can be sent only for an active paid reservation (the server checks it too)
+const isChatActive = (r, now) => ["confirmed", "checkedIn"].includes(r.status) && r.endAt.toMillis() > now;
+
 export default function TrainerReservationsScreen({ navigation }) {
-    const { user } = useAuth();
+    const { user, profile } = useAuth();
+    const { conversations } = useConversations(user.uid, profile.role);
+    //Reservations that already have a chat with messages
+    const chatIds = useMemo(() => new Set(conversations.map((c) => c.id)), [conversations]);
     const days = useMemo(() => getNextDays(7), []);
     const [selectedDay, setSelectedDay] = useState(days[0].key);
     const [status, setStatus] = useState("all");
     const [reservations, setReservations] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [openingChatId, setOpeningChatId] = useState(null);
 
     //Real-time, client cancellations appear immediately
     useEffect(() => {
@@ -54,6 +63,19 @@ export default function TrainerReservationsScreen({ navigation }) {
             }
         );
     }, [user.uid, selectedDay]);
+
+    //Server creates the conversation if needed, then the Messages tab opens it
+    async function handleMessage(id) {
+        setOpeningChatId(id);
+        try {
+            const conversationId = await openConversation(id);
+            navigation.navigate("Messages", { screen: "Chat", params: { conversationId }, initial: false });
+        } catch (e) {
+            Alert.alert("Could not open chat", authErrorMessage(e));
+        } finally {
+            setOpeningChatId(null);
+        }
+    }
 
     const list = status === "all" ? reservations : reservations.filter((r) => r.status === status);
     const now = Date.now();
@@ -117,6 +139,23 @@ export default function TrainerReservationsScreen({ navigation }) {
                                 )}
                             </View>
                         )}
+
+                        {/* Write to an active reservation, or read the history of a finished or cancelled one */}
+                        {(isChatActive(item, now) || chatIds.has(item.id)) && (
+                            <Pressable
+                                style={[styles.messageButton, openingChatId !== null && styles.disabled]}
+                                onPress={() => handleMessage(item.id)}
+                                disabled={openingChatId !== null}
+                            >
+                                {openingChatId === item.id ? (
+                                    <ActivityIndicator />
+                                ) : (
+                                    <Text style={styles.outlineText}>
+                                        {isChatActive(item, now) ? "Message client" : "View messages"}
+                                    </Text>
+                                )}
+                            </Pressable>
+                        )}
                     </View>
                 );
             }}
@@ -149,6 +188,15 @@ const styles = StyleSheet.create({
         alignItems: "center",
     },
     outlineText: { fontWeight: "600", color: "#111827" },
+    messageButton: {
+        borderWidth: 1,
+        borderColor: "#111827",
+        borderRadius: 8,
+        padding: 12,
+        alignItems: "center",
+        marginTop: 4,
+    },
+    disabled: { opacity: 0.4 },
     dark: { backgroundColor: "#111827" },
     darkText: { color: "#fff" },
 });
