@@ -50,6 +50,16 @@ export default function LocationsPage() {
     setForm((f) => ({ ...f, [field]: value }));
   }
 
+  //Google Maps copies coordinates as "54.6872, 25.2797", split them into the two fields
+  function pasteCoordinates(e) {
+    const match = e.clipboardData
+      .getData("text")
+      .match(/^\s*(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)\s*$/);
+    if (!match) return;
+    e.preventDefault();
+    setForm((f) => ({ ...f, latitude: match[1], longitude: match[2] }));
+  }
+
   function startEdit(loc) {
     setEditingId(loc.id);
     setForm({
@@ -68,6 +78,14 @@ export default function LocationsPage() {
     setEditingId(null);
     setForm(EMPTY_FORM);
     setError("");
+  }
+
+  //Google Maps copies coordinates as "54.6872, 25.2797", split them into the two fields
+  function pasteCoordinates(e) {
+    const match = e.clipboardData.getData("text").match(/^\s*(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)\s*$/);
+    if (!match) return;
+    e.preventDefault();
+    setForm((f) => ({ ...f, latitude: match[1], longitude: match[2] }));
   }
 
   //Add, edit
@@ -196,6 +214,7 @@ export default function LocationsPage() {
               step="any"
               value={form.latitude}
               onChange={(e) => updateField("latitude", e.target.value)}
+              onPaste={pasteCoordinates}
               placeholder="54.6872"
             />
           </label>
@@ -222,7 +241,7 @@ export default function LocationsPage() {
           </label>
         </div>
         <p className="muted">
-          Tip: right-click the place in Google Maps and click the coordinates to copy them (latitude first).
+          Tip: right-click the place in Google Maps, click the coordinates to copy them, then paste both into Latitude.
         </p>
 
         <label className="checkbox">
