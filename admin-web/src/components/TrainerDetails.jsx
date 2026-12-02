@@ -331,6 +331,7 @@ export default function TrainerDetails({ trainer, locations, onClose }) {
                     <input
                     value={form.specialization}
                     onChange={(e) => updateField("specialization", e.target.value)}
+                    maxLength={80}
                     />
                 </label>
                 <label>
@@ -363,6 +364,7 @@ export default function TrainerDetails({ trainer, locations, onClose }) {
                     rows={3}
                     value={form.education}
                     onChange={(e) => updateField("education", e.target.value)}
+                    maxLength={500}
                 />
                 </label>
                 <label>
@@ -371,6 +373,7 @@ export default function TrainerDetails({ trainer, locations, onClose }) {
                     rows={4}
                     value={form.description}
                     onChange={(e) => updateField("description", e.target.value)}
+                    maxLength={1000}
                 />
                 </label>
 

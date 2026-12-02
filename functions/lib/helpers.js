@@ -66,4 +66,14 @@ function distanceMeters(lat1, lon1, lat2, lon2) {
     return 2 * EARTH_RADIUS * Math.asin(Math.sqrt(a));
 }
 
-module.exports = { stripe, todayInVilnius, checkInSignature, deleteDocs, isChatOpen, requireRole, requireVerifiedEmail, vilniusTime, distanceMeters };
+//Trimmed text of limited length, otherwise an invalid-argument error
+function requireText(value, label, maxLength, optional = false) {
+    const text = typeof value === "string" ? value.trim() : "";
+    if (text === "" && !optional) throw new HttpsError("invalid-argument", `${label} is required.`);
+    if (text.length > maxLength) {
+        throw new HttpsError("invalid-argument", `${label} can be at most ${maxLength} characters.`);
+    }
+    return text;
+}
+
+module.exports = { stripe, todayInVilnius, checkInSignature, deleteDocs, isChatOpen, requireRole, requireVerifiedEmail, vilniusTime, distanceMeters, requireText };

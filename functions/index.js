@@ -10,4 +10,5 @@ module.exports = {
     ...require("./admin"),
     ...require("./auth"),
     ...require("./timeslots"),
+    ...require("./trainers"),
 };

@@ -27,6 +27,14 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/users/$(uid)).data.role == "trainer"
         && request.resource.data.status == "pending"
         && request.resource.data.active == true
+        && request.resource.data.specialization is string
+        && request.resource.data.specialization.size() > 0
+        && request.resource.data.specialization.size() <= 80
+        && request.resource.data.education is string
+        && request.resource.data.education.size() > 0
+        && request.resource.data.education.size() <= 500
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 1000
         && request.resource.data.hourlyRateCents is int
         && request.resource.data.hourlyRateCents >= 100
         && request.resource.data.hourlyRateCents <= 100000

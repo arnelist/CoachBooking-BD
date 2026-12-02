@@ -35,8 +35,9 @@ export default function TrainerProfileScreen({ navigation }) {
                 {!!trainer.description && <Row label="About" value={trainer.description} />}
             </View>
 
-            <Text style={styles.muted}>To change these details, contact the administrator.</Text>
+            <Text style={styles.muted}>Your name and location can only be updated by the administrator.</Text>
 
+            <ListItem title="Edit profile" subtitle="Specialization, education, about, hourly rate" onPress={() => navigation.navigate("EditProfile")} />
             <ListItem title="Settings" subtitle="Appearance and password" onPress={() => navigation.navigate("Settings")} />
 
             <Pressable style={styles.button} onPress={() => signOut(auth)}>

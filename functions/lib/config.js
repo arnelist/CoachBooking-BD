@@ -38,6 +38,10 @@ const MIN_PAYMENT_CENTS = 50;
 //Check-in is rejected when the phone reports a GPS accuracy worse than this
 const MAX_GPS_ACCURACY_METERS = 100;
 
+//Hourly rate limits in cents (the same limits as in the Firestore rules)
+const MIN_RATE_CENTS = 100;
+const MAX_RATE_CENTS = 100000;
+
 module.exports = {
     db,
     STRIPE_SECRET_KEY,
@@ -60,4 +64,6 @@ module.exports = {
     BOOKING_DAYS_AHEAD,
     MIN_PAYMENT_CENTS,
     MAX_GPS_ACCURACY_METERS,
+    MIN_RATE_CENTS,
+    MAX_RATE_CENTS,
 };

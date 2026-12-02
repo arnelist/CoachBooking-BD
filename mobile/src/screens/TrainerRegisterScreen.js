@@ -245,6 +245,7 @@ export default function TrainerRegisterScreen({ navigation }) {
                   placeholder="Specialization (ex. Strength Training, Yoga, etc.)"
                   value={specialization}
                   onChangeText={setSpecialization}
+                  maxLength={80}
               />
               <TextInput
                   placeholderTextColor={colors.textFaint}
@@ -252,6 +253,7 @@ export default function TrainerRegisterScreen({ navigation }) {
                   placeholder="Education & Qualifications"
                   value={education}
                   onChangeText={setEducation}
+                  maxLength={500}
                   multiline
               />
               <TextInput
@@ -260,6 +262,7 @@ export default function TrainerRegisterScreen({ navigation }) {
                   placeholder="Description (optional)"
                   value={description}
                   onChangeText={setDescription}
+                  maxLength={1000}
                   multiline
               />
               <Text style={styles.label}>CV (optional, PDF up to 5 MB)</Text>
