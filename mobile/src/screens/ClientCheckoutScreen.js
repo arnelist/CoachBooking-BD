@@ -115,7 +115,8 @@ export default function ClientCheckoutScreen({ route, navigation }) {
                     <Row label="Location" value={reservation.locationName} />
                     <Row label="Date" value={reservation.date} />
                     <Row label="Time" value={`${reservation.startTime}–${reservation.endTime}`} />
-                    <Row label="Price" value={formatPrice(reservation.priceCents)} />
+                    <Row label="Hourly Rate" value={formatPrice(reservation.hourlyRateCents) + " / hour"} />
+                    <Row label="Length" value={reservation.durationMinutes + " min"} />
                 </View>
 
                 {paying ? (

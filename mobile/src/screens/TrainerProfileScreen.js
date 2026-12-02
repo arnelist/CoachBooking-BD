@@ -25,7 +25,7 @@ export default function TrainerProfileScreen() {
 
             <View style={styles.card}>
                 <Row label="Specialization" value={trainer.specialization} />
-                <Row label="Price" value={formatPrice(trainer.priceCents)} />
+                <Row label="Hourly Rate" value={formatPrice(trainer.hourlyRateCents) + " / hour"} />
                 <Row label="Location" value={locationName} />
                 <Row label="Education" value={trainer.education} />
                 {!!trainer.description && <Row label="About" value={trainer.description} />}

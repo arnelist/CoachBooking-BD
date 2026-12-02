@@ -58,7 +58,7 @@ export default function ClientTrainersScreen({ route, navigation }) {
                     <ListItem
                         title={name}
                         subtitle={item.specialization}
-                        meta={formatPrice(item.priceCents)}
+                        meta={formatPrice(item.hourlyRateCents) + " / h"}
                         onPress={() => navigation.navigate("Trainer", { trainerId: item.id, name, locationName })}
                     />
                 );

@@ -100,7 +100,7 @@ export default function ClientTrainerScreen ({ route, navigation }) {
                     </Text>
                     <Text style={styles.specialization}>{trainer.specialization}</Text>
                     <Text style={styles.muted}>
-                        <Text style={styles.price}>{formatPrice(trainer.priceCents)}</Text> / session · {locationName}
+                        <Text style={styles.price}>{formatPrice(trainer.hourlyRateCents)}</Text> / hour · {locationName}
                     </Text>
 
                     {!!trainer.description && <Text style={styles.body}>{trainer.description}</Text>}

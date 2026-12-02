@@ -1,8 +1,8 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { FieldValue, Timestamp } = require("firebase-admin/firestore");
-const { db, STRIPE_SECRET_KEY, HOLD_MINUTES, CURRENCY, CANCEL_HOURS } = require("./lib/config");
 const { stripe, requireRole, requireVerifiedEmail } = require("./lib/helpers");
 const { releaseHold, cancelConfirmedReservation } = require("./lib/holds");
+const { db, STRIPE_SECRET_KEY, HOLD_MINUTES, CURRENCY, CANCEL_HOURS, MIN_PAYMENT_CENTS } = require("./lib/config");
 
 //Once reservation starts, timeslot is blocked for others
 exports.createReservation = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (request) => {
@@ -54,6 +54,13 @@ exports.createReservation = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (requ
         });
         if (clash) throw new HttpsError("failed-precondition", "You already have a session at this time.");
 
+        //Price is calculated here from the hourly rate and the slot length, never taken from the app
+        const durationMinutes = Math.round((slot.endAt.toMillis() - slot.startAt.toMillis()) / 60000);
+        const priceCents = Math.floor((trainer.hourlyRateCents * durationMinutes + 30) / 60);
+        if (!Number.isInteger(priceCents) || priceCents < MIN_PAYMENT_CENTS) {
+            throw new HttpsError("failed-precondition", "The price of this session is not valid.");
+        }
+
         const holdExpiresAt = Timestamp.fromMillis(now + HOLD_MINUTES * 60 * 1000);
 
         tx.update(slotRef, { status: "held", reservationId: reservationRef.id, holdExpiresAt });
@@ -70,14 +77,16 @@ exports.createReservation = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (requ
             endTime: slot.endTime,
             startAt: slot.startAt,
             endAt: slot.endAt,
-            priceCents: trainer.priceCents,
+            durationMinutes,
+            hourlyRateCents: trainer.hourlyRateCents,
+            priceCents,
             status: "pending",
             paymentStatus: "unpaid",
             holdExpiresAt,
             createdAt: FieldValue.serverTimestamp(),
             updatedAt: FieldValue.serverTimestamp(),
         });
-        return trainer.priceCents;
+        return priceCents;
     });
 
     //Client can only hold one unfinished transaction at once. Older ones are released only now,

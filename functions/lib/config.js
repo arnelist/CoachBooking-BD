@@ -32,6 +32,9 @@ const SLOT_FIRST_START = 6 * 60;
 const SLOT_LAST_START = 23 * 60;
 const BOOKING_DAYS_AHEAD = 7;
 
+//Stripe accepts payments of at least 0.50 EUR
+const MIN_PAYMENT_CENTS = 50;
+
 module.exports = {
     db,
     STRIPE_SECRET_KEY,
@@ -52,4 +55,5 @@ module.exports = {
     SLOT_FIRST_START,
     SLOT_LAST_START,
     BOOKING_DAYS_AHEAD,
+    MIN_PAYMENT_CENTS,
 };

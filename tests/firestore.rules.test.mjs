@@ -46,18 +46,18 @@ async function seed() {
         };
         for (const [id, user] of Object.entries(users)) await setDoc(doc(db, "users", id), user);
 
-        await setDoc(doc(db, "trainers", "trainerT"), { status: "approved", active: true, locationId: "L1", priceCents: 3000 });
-        await setDoc(doc(db, "trainers", "trainerU"), { status: "approved", active: true, locationId: "L1", priceCents: 3000 });
-        await setDoc(doc(db, "trainers", "pendingP"), { status: "pending", active: true, locationId: "L1", priceCents: 3000 });
+        await setDoc(doc(db, "trainers", "trainerT"), { status: "approved", active: true, locationId: "L1", hourlyRateCents: 3000 });
+        await setDoc(doc(db, "trainers", "trainerU"), { status: "approved", active: true, locationId: "L1", hourlyRateCents: 3000 });
+        await setDoc(doc(db, "trainers", "pendingP"), { status: "pending", active: true, locationId: "L1", hourlyRateCents: 3000 });
         await setDoc(doc(db, "trainers", "trainerT", "private", "profile"), { email: "t@t.lt", cvPath: "trainers/trainerT/cv.pdf", cvName: "cv.pdf" });
-        await setDoc(doc(db, "trainers", "trainerNoClaim"), { status: "approved", active: true, locationId: "L1", priceCents: 3000 });
-        await setDoc(doc(db, "trainers", "trainerUnverified"), { status: "approved", active: true, locationId: "L1", priceCents: 3000 });                
+        await setDoc(doc(db, "trainers", "trainerNoClaim"), { status: "approved", active: true, locationId: "L1", hourlyRateCents: 3000 });
+        await setDoc(doc(db, "trainers", "trainerUnverified"), { status: "approved", active: true, locationId: "L1", hourlyRateCents: 3000 });                
         await setDoc(doc(db, "locations", "L1"), { name: "Active", active: true });
         await setDoc(doc(db, "locations", "L2"), { name: "Hidden", active: false });
 
         const slot = (trainerId, status) => ({
             trainerId, locationId: "L1", status, reservationId: null,
-            startAt: ts(now + 48 * HOUR), endAt: ts(now + 49 * HOUR),
+            startAt: ts(now + 48 * HOUR), endAt: ts(now + 99 * HOUR),
         });
         await setDoc(doc(db, "timeslots", "S1"), slot("trainerT", "free"));
         await setDoc(doc(db, "timeslots", "S2"), slot("trainerU", "free"));
@@ -83,7 +83,7 @@ const guest = () => env.unauthenticatedContext().firestore();
 //A valid new trainers document, as the registration screen writes it
 const newTrainer = (overrides = {}) => ({
     firstName: "T", lastName: "X", specialization: "Yoga", education: "BSc", description: "",
-    priceCents: 3000, locationId: "L1", status: "pending", rejectionReason: null, active: true,
+    hourlyRateCents: 3000, locationId: "L1", status: "pending", rejectionReason: null, active: true,
     reviewedAt: null, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
     ...overrides,
 });
@@ -127,15 +127,15 @@ const cases = [
     ["Trainer deletes another trainer's timeslot", "deny", (db) => deleteDoc(doc(db, "timeslots", "S2")), "trainerT"],
     ["Trainer deletes own booked timeslot", "deny", (db) => deleteDoc(doc(db, "timeslots", "S3")), "trainerT"],
     ["Trainer marks own timeslot as booked", "deny", (db) => updateDoc(doc(db, "timeslots", "S1"), { status: "booked" }), "trainerT"],   
-    ["Trainer edits own trainer profile", "deny", (db) => updateDoc(doc(db, "trainers", "trainerT"), { priceCents: 1 }), "trainerT"],
+    ["Trainer edits own trainer profile", "deny", (db) => updateDoc(doc(db, "trainers", "trainerT"), { hourlyRateCents: 1 }), "trainerT"],
     ["Trainer edits a location", "deny", (db) => updateDoc(doc(db, "locations", "L1"), { name: "Hacked" }), "trainerT"],
-    ["Trainer registers as already approved", "deny", (db) => setDoc(doc(db, "trainers", "trainerX"), { status: "approved", active: true, priceCents: 3000 }), "trainerX"],
+    ["Trainer registers as already approved", "deny", (db) => setDoc(doc(db, "trainers", "trainerX"), { status: "approved", active: true, hourlyRateCents: 3000 }), "trainerX"],
 
     //Trainer registration (rules for the trainers document and its private/profile document)
     ["Trainer registers with a valid profile", "allow", (db) => setDoc(doc(db, "trainers", "trainerX"), newTrainer()), "trainerX"],
-    ["Trainer registers with a price below 0.50 EUR", "deny", (db) => setDoc(doc(db, "trainers", "trainerX"), newTrainer({ priceCents: 49 })), "trainerX"],
-    ["Trainer registers with the minimum price (0.50 EUR)", "allow", (db) => setDoc(doc(db, "trainers", "trainerX"), newTrainer({ priceCents: 50 })), "trainerX"],
-    ["Trainer registers with a price above 10000 EUR", "deny", (db) => setDoc(doc(db, "trainers", "trainerX"), newTrainer({ priceCents: 1000001 })), "trainerX"],
+    ["Trainer registers with a price below 1 EUR/hour", "deny", (db) => setDoc(doc(db, "trainers", "trainerX"), newTrainer({ hourlyRateCents: 99 })), "trainerX"],
+    ["Trainer registers with the minimum price (1 EUR/hour)", "allow", (db) => setDoc(doc(db, "trainers", "trainerX"), newTrainer({ hourlyRateCents: 100 })), "trainerX"],
+    ["Trainer registers with a price above 1000 EUR", "deny", (db) => setDoc(doc(db, "trainers", "trainerX"), newTrainer({ hourlyRateCents: 100001 })), "trainerX"],
     ["Trainer registers with a non-existent location", "deny", (db) => setDoc(doc(db, "trainers", "trainerX"), newTrainer({ locationId: "NOPE" })), "trainerX"],
     ["Trainer registers with an extra field", "deny", (db) => setDoc(doc(db, "trainers", "trainerX"), newTrainer({ rating: 5 })), "trainerX"],
     ["Trainer creates own private profile", "allow", (db) => setDoc(doc(db, "trainers", "trainerX", "private", "profile"), { email: "trainerX@t.lt", cvPath: null, cvName: null }), "trainerX"],

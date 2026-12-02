@@ -23,13 +23,13 @@ service cloud.firestore {
       allow read: if isSelf(uid) || isAdmin() || (signedIn() && resource.data.status == "approved" && resource.data.active == true)
       allow create: if isSelf(uid) 
         && request.resource.data.keys().hasOnly(["firstName", "lastName", "specialization", "education", "description",
-          "priceCents", "locationId", "status", "rejectionReason", "active", "reviewedAt", "createdAt", "updatedAt"])
+          "hourlyRateCents", "locationId", "status", "rejectionReason", "active", "reviewedAt", "createdAt", "updatedAt"])
         && getAfter(/databases/$(database)/documents/users/$(uid)).data.role == "trainer"
         && request.resource.data.status == "pending"
         && request.resource.data.active == true
-        && request.resource.data.priceCents is int
-        && request.resource.data.priceCents >= 50
-        && request.resource.data.priceCents <= 1000000
+        && request.resource.data.hourlyRateCents is int
+        && request.resource.data.hourlyRateCents >= 100
+        && request.resource.data.hourlyRateCents <= 100000
         && exists(/databases/$(database)/documents/locations/$(request.resource.data.locationId));
       allow update: if isAdmin();
       allow delete: if false;

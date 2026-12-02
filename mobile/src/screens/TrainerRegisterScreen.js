@@ -70,7 +70,7 @@ export default function TrainerRegisterScreen({ navigation }) {
     }
     if (s === 1) if (!specialization.trim() || !education.trim()) return 'Please specify your specialization and education';
     if (s === 2) {
-      if (parsePriceToCents(price) === null) return 'Please enter a price between 0.50 and 10000 EUR';
+      if (parsePriceToCents(price) === null) return 'Please enter an hourly rate between 1 and 1000 EUR';
       if (!locationId) return 'Please select a location';
     }
     return null;
@@ -148,7 +148,7 @@ export default function TrainerRegisterScreen({ navigation }) {
         firstName: first,
         lastName: last,
         specialization: specialization.trim(),
-        priceCents: parsePriceToCents(price),
+        hourlyRateCents: parsePriceToCents(price),
         education: education.trim(),
         description: description.trim(),
         locationId,
@@ -271,7 +271,7 @@ export default function TrainerRegisterScreen({ navigation }) {
             <>
               <TextInput
                   style={styles.input}
-                  placeholder="Price per session (EUR)"
+                  placeholder="Hourly rate (EUR)"
                   value={price}
                   onChangeText={setPrice}
                   keyboardType="decimal-pad"

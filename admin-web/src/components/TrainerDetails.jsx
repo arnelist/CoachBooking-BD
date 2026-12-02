@@ -16,7 +16,7 @@ function toForm(trainer) {
     specialization: trainer.specialization ?? "",
     education: trainer.education ?? "",
     description: trainer.description ?? "",
-    price: trainer.priceCents ? (trainer.priceCents / 100).toFixed(2) : "",
+    price: trainer.hourlyRateCents ? (trainer.hourlyRateCents / 100).toFixed(2) : "",
     locationId: trainer.locationId ?? "",
   };
 }
@@ -168,14 +168,14 @@ export default function TrainerDetails({ trainer, locations, onClose }) {
         const specialization = form.specialization.trim();
         const education = form.education.trim();
         const description = form.description.trim();
-        const priceCents = parsePriceToCents(form.price);
+        const hourlyRateCents = parsePriceToCents(form.price);
     
         if (!firstName || !lastName || !specialization || !education) {
             showError("First name, last name, specialization and education are required.");
             return;
         }
-        if (priceCents === null) {
-            showError("Invalid price. Between 0.50 and 10000, for example 45 or 45.50.");
+        if (hourlyRateCents === null) {
+            showError("Invalid hourly rate. Between 1 and 1000, for example 45 or 45.50.");
             return;
         }
         if (!form.locationId) {
@@ -191,7 +191,7 @@ export default function TrainerDetails({ trainer, locations, onClose }) {
                 specialization,
                 education,
                 description,
-                priceCents,
+                hourlyRateCents,
                 locationId: form.locationId,
                 updatedAt: serverTimestamp(),
             });
@@ -348,7 +348,7 @@ export default function TrainerDetails({ trainer, locations, onClose }) {
                     </select>
                 </label>
                 <label className="narrow-field">
-                    Price, €
+                    Hourly Rate, €
                     <input
                     inputMode="decimal"
                     value={form.price}
