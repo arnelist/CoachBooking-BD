@@ -1,0 +1,78 @@
+import { useMemo, useState } from "react";
+import { View, Text, Pressable, ActivityIndicator, ScrollView, Alert, StyleSheet } from "react-native";
+import { sendPasswordResetEmail } from "firebase/auth";
+import { auth } from "../services/firebase";
+import { useAuth } from "../context/AuthContext";
+import { useTheme } from "../context/ThemeContext";
+import { authErrorMessage } from "../utils/authErrors";
+import ThemeSelector from "../components/ThemeSelector";
+
+//Settings of both roles: appearance and security (account deletion and data export come with B6)
+export default function SettingsScreen() {
+    const { colors } = useTheme();
+    const styles = useMemo(() => makeStyles(colors), [colors]);
+    const { profile } = useAuth();
+    const [sending, setSending] = useState(false);
+    const [message, setMessage] = useState("");
+
+    function confirmPasswordChange() {
+        Alert.alert("Change password", `We will send a password reset link to ${profile.email}.`, [
+            { text: "Cancel", style: "cancel" },
+            { text: "Send link", onPress: sendLink },
+        ]);
+    }
+
+    async function sendLink() {
+        setSending(true);
+        setMessage("");
+        try {
+            await sendPasswordResetEmail(auth, profile.email);
+            setMessage("Link sent. Check your email.");
+        } catch (e) {
+            setMessage(authErrorMessage(e));
+        } finally {
+            setSending(false);
+        }
+    }
+
+    return (
+        <ScrollView contentContainerStyle={styles.container}>
+            <View style={styles.card}>
+                <Text style={styles.sectionTitle}>Appearance</Text>
+                <ThemeSelector />
+            </View>
+
+            <View style={styles.card}>
+                <Text style={styles.sectionTitle}>Security</Text>
+                <Pressable style={styles.button} onPress={confirmPasswordChange} disabled={sending}>
+                    {sending
+                        ? <ActivityIndicator color={colors.text} />
+                        : <Text style={styles.buttonText}>Change password</Text>}
+                </Pressable>
+                {!!message && <Text style={styles.muted}>{message}</Text>}
+            </View>
+        </ScrollView>
+    );
+}
+
+const makeStyles = (c) => StyleSheet.create({
+    container: { padding: 16, gap: 12 },
+    card: {
+        backgroundColor: c.surface,
+        borderWidth: 1,
+        borderColor: c.border,
+        borderRadius: 10,
+        padding: 14,
+        gap: 8,
+    },
+    sectionTitle: { fontSize: 16, fontWeight: "700", color: c.text },
+    muted: { color: c.textMuted },
+    button: {
+        padding: 14,
+        borderRadius: 8,
+        borderWidth: 1,
+        borderColor: c.primary,
+        alignItems: "center",
+    },
+    buttonText: { color: c.text, fontWeight: "600", fontSize: 16 },
+});

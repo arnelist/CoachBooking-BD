@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useTheme } from "../context/ThemeContext";
+import { useEffect, useState, useMemo } from 'react';
 import { View, Text, Pressable, ActivityIndicator, StyleSheet } from 'react-native';
 import { signOut, sendEmailVerification } from 'firebase/auth';
 import { auth } from '../services/firebase';
@@ -8,6 +9,8 @@ import { authErrorMessage } from '../utils/authErrors';
 const RESEND_SECONDS = 60;
 
 export default function VerifyEmailScreen() {
+    const { colors } = useTheme();
+    const styles = useMemo(() => makeStyles(colors), [colors]);
     const { user, refreshEmailVerified } = useAuth();
     const [checking, setChecking] = useState(false);
     const [message, setMessage] = useState('');
@@ -56,7 +59,7 @@ export default function VerifyEmailScreen() {
             {!!message && <Text style={styles.message}>{message}</Text>}
 
             <Pressable style={styles.button} onPress={handleCheck} disabled={checking}>
-                {checking ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>I have verified</Text>}
+                {checking ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.buttonText}>I have verified</Text>}
             </Pressable>
             <Pressable style={[styles.outline, cooldown > 0 && styles.disabled]} onPress={handleResend} disabled={cooldown > 0}>
                 <Text style={styles.outlineText}>{cooldown > 0 ? `Resend in ${cooldown} s` : 'Resend email'}</Text>
@@ -68,15 +71,15 @@ export default function VerifyEmailScreen() {
     );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c) => StyleSheet.create({
     container: { flex: 1, justifyContent: 'center', padding: 24, gap: 12 },
-    title: { fontSize: 26, fontWeight: '700', color: '#111827', textAlign: 'center' },
-    text: { color: '#6b7280', textAlign: 'center' },
-    message: { color: '#111827', textAlign: 'center' },
-    button: { backgroundColor: '#111827', borderRadius: 8, padding: 14, alignItems: 'center' },
-    buttonText: { color: '#fff', fontWeight: '600' },
-    outline: { borderWidth: 1, borderColor: '#111827', borderRadius: 8, padding: 14, alignItems: 'center' },
-    outlineText: { fontWeight: '600', color: '#111827' },
+    title: { fontSize: 26, fontWeight: '700', color: c.text, textAlign: 'center' },
+    text: { color: c.textMuted, textAlign: 'center' },
+    message: { color: c.text, textAlign: 'center' },
+    button: { backgroundColor: c.primary, borderRadius: 8, padding: 14, alignItems: 'center' },
+    buttonText: { color: c.onPrimary, fontWeight: '600' },
+    outline: { borderWidth: 1, borderColor: c.primary, borderRadius: 8, padding: 14, alignItems: 'center' },
+    outlineText: { fontWeight: '600', color: c.text },
     disabled: { opacity: 0.4 },
-    link: { color: '#2563eb', textAlign: 'center', marginTop: 8 },
+    link: { color: c.accent, textAlign: 'center', marginTop: 8 },
 });

@@ -5,11 +5,12 @@ import TrainerScheduleScreen from "../screens/TrainerScheduleScreen";
 import TrainerReservationsScreen from "../screens/TrainerReservationsScreen";
 import TrainerRescheduleScreen from "../screens/TrainerRescheduleScreen";
 import TrainerCancelScreen from "../screens/TrainerCancelScreen";
-import TrainerProfileScreen from "../screens/TrainerProfileScreen";
+import { TrainerProfileStack } from "./ProfileStack";
 import TrainerCheckInScreen from "../screens/TrainerCheckInScreen";
 import MessagesStack from "./MessagesStack";
 import { useAuth } from "../context/AuthContext";
 import { useConversations } from "../hooks/useConversations";
+import { useTheme } from "../context/ThemeContext";
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -50,14 +51,15 @@ function ReservationStack() {
 }
 
 export default function TrainerTabs() {
+    const { colors } = useTheme();
     const { user, profile } = useAuth();
     const { unreadTotal } = useConversations(user.uid, profile.role);
 
     return (
         <Tab.Navigator
             screenOptions={({ route }) => ({
-                 tabBarActiveTintColor: "#111827",
-                tabBarInactiveTintColor: "#9ca3af",
+                tabBarActiveTintColor: colors.primary,
+                tabBarInactiveTintColor: colors.textFaint,
                 tabBarIcon: ({ color, size }) => (
                     <Ionicons name={ICONS[route.name]} size={size} color={color} />
                 ),
@@ -70,7 +72,7 @@ export default function TrainerTabs() {
                 component={MessagesStack}
                 options={{ headerShown: false, tabBarBadge: unreadTotal > 0 ? unreadTotal : undefined }}
             />
-            <Tab.Screen name="Profile" component={TrainerProfileScreen} />
+            <Tab.Screen name="Profile" component={TrainerProfileStack} options={{ headerShown: false }} />
         </Tab.Navigator>
     );
 }

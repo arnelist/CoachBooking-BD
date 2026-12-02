@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useTheme } from "../context/ThemeContext";
+import { useEffect, useState, useMemo } from 'react';
 import { View, Text, TextInput, Pressable, ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet, ScrollView } from 'react-native';
 import { usePreventRemove } from "@react-navigation/native";
 import { createUserWithEmailAndPassword, deleteUser, sendEmailVerification, updateProfile } from 'firebase/auth';
@@ -17,6 +18,8 @@ const ACCOUNT_ERRORS = ["auth/email-already-in-use", "auth/invalid-email", "auth
 const MAX_CV_SIZE = 5 * 1024 * 1024;
 
 export default function TrainerRegisterScreen({ navigation }) {
+    const { colors } = useTheme();
+    const styles = useMemo(() => makeStyles(colors), [colors]);
   const [step, setStep] = useState(0);
 
   //Step 1: Account Info
@@ -186,6 +189,7 @@ export default function TrainerRegisterScreen({ navigation }) {
           {step === 0 && (
             <>
               <TextInput
+                  placeholderTextColor={colors.textFaint}
                   style={styles.input}
                   placeholder="First Name..."
                   value={firstName}
@@ -194,6 +198,7 @@ export default function TrainerRegisterScreen({ navigation }) {
                   autoComplete="given-name"
               />
               <TextInput
+                  placeholderTextColor={colors.textFaint}
                   style={styles.input}
                   placeholder="Last Name..."
                   value={lastName}
@@ -202,6 +207,7 @@ export default function TrainerRegisterScreen({ navigation }) {
                   autoComplete="family-name"
               />
               <TextInput
+                  placeholderTextColor={colors.textFaint}
                   style={styles.input}
                   placeholder="example@email.com"
                   value={email}
@@ -211,6 +217,7 @@ export default function TrainerRegisterScreen({ navigation }) {
                   autoComplete="email"
               />
               <TextInput
+                  placeholderTextColor={colors.textFaint}
                   style={styles.input}
                   placeholder="Password..."
                   value={password}
@@ -219,6 +226,7 @@ export default function TrainerRegisterScreen({ navigation }) {
                   autoComplete="new-password"
               />
               <TextInput
+                  placeholderTextColor={colors.textFaint}
                   style={styles.input}
                   placeholder="Confirm Password..."
                   value={password2}
@@ -232,12 +240,14 @@ export default function TrainerRegisterScreen({ navigation }) {
           {step === 1 && (
             <>
               <TextInput
+                  placeholderTextColor={colors.textFaint}
                   style={styles.input}
                   placeholder="Specialization (ex. Strength Training, Yoga, etc.)"
                   value={specialization}
                   onChangeText={setSpecialization}
               />
               <TextInput
+                  placeholderTextColor={colors.textFaint}
                   style={[styles.input, styles.multiline]}
                   placeholder="Education & Qualifications"
                   value={education}
@@ -245,6 +255,7 @@ export default function TrainerRegisterScreen({ navigation }) {
                   multiline
               />
               <TextInput
+                  placeholderTextColor={colors.textFaint}
                   style={[styles.input, styles.multiline]}
                   placeholder="Description (optional)"
                   value={description}
@@ -270,6 +281,7 @@ export default function TrainerRegisterScreen({ navigation }) {
           {step === 2 && (
             <>
               <TextInput
+                  placeholderTextColor={colors.textFaint}
                   style={styles.input}
                   placeholder="Hourly rate (EUR)"
                   value={price}
@@ -308,7 +320,7 @@ export default function TrainerRegisterScreen({ navigation }) {
               disabled={loading}
             >
               {loading ? (
-                <ActivityIndicator color="#fff" /> 
+                <ActivityIndicator color={colors.onPrimary} /> 
                 ) : ( 
                 <Text style={styles.buttonText}>
                   {step < STEPS.length - 1 ? 'Next' : 'Register'}
@@ -327,7 +339,7 @@ export default function TrainerRegisterScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c) => StyleSheet.create({
   container:
   { 
       flexGrow: 1, 
@@ -337,6 +349,7 @@ const styles = StyleSheet.create({
   },
   title: 
   { 
+      color: c.text,
       fontSize: 28, 
       fontWeight: "700", 
       textAlign: "center", 
@@ -344,37 +357,38 @@ const styles = StyleSheet.create({
   },
   input: 
   { 
+      color: c.text,
       borderWidth: 1, 
-      borderColor: "#ccc", 
+      borderColor: c.borderStrong, 
       borderRadius: 8, 
       padding: 12, 
       fontSize: 16 
   },
-  error: { color: "#dc2626" },
+  error: { color: c.danger },
   buttonRow: { flexDirection: "row", gap: 12, marginTop: 8 },
   button: {
     flex: 1,
     padding: 14,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: "#111827",
+    borderColor: c.primary,
     alignItems: "center",
     justifyContent: "center",
   },
-  buttonPrimary: { backgroundColor: "#111827" },
-  buttonSecondary: { backgroundColor: "#fff" },
-  buttonText: { color: "#fff", fontWeight: "600", fontSize: 16 },
-  buttonSecondaryText: { color: "#111827", fontWeight: "600", fontSize: 16 },
+  buttonPrimary: { backgroundColor: c.primary },
+  buttonSecondary: { backgroundColor: c.surface },
+  buttonText: { color: c.onPrimary, fontWeight: "600", fontSize: 16 },
+  buttonSecondaryText: { color: c.text, fontWeight: "600", fontSize: 16 },
   link: 
   { 
     textAlign: "center", 
-    color: "#2563eb", 
+    color: c.accent, 
     marginTop: 8 
   },
   fileButton: {
   borderWidth: 1,
   borderStyle: "dashed",
-  borderColor: "#111827",
+  borderColor: c.primary,
   borderRadius: 8,
   padding: 14,
   alignItems: "center",
@@ -384,11 +398,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 12,
     borderWidth: 1,
-    borderColor: "#ccc",
+    borderColor: c.borderStrong,
     borderRadius: 8,
     padding: 12,
   },
   fileName: { flex: 1 },
-  multiline: { minHeight: 90, textAlignVertical: "top" },
-  label: { fontWeight: "600", marginTop: 4 },
+  multiline: { color: c.text, minHeight: 90, textAlignVertical: "top" },
+  label: { color: c.text, fontWeight: "600", marginTop: 4 },
 });

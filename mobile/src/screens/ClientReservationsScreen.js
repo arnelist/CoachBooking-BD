@@ -1,3 +1,4 @@
+import { useTheme } from "../context/ThemeContext";
 import { useEffect, useMemo, useState } from "react";
 import { View, Text, Pressable, FlatList, ActivityIndicator, Alert, StyleSheet } from "react-native";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
@@ -19,6 +20,8 @@ const VISIBLE = ["confirmed", "checkedIn", "noShow", "cancelled"];
 const isChatActive = (r, now) => ["confirmed", "checkedIn"].includes(r.status) && r.endAt.toMillis() > now;
 
 export default function ClientReservationsScreen({ navigation }) {
+    const { colors } = useTheme();
+    const styles = useMemo(() => makeStyles(colors), [colors]);
     const { user, profile } = useAuth();
     const { conversations } = useConversations(user.uid, profile.role);
     //Reservations that already have a chat with messages
@@ -195,6 +198,8 @@ export default function ClientReservationsScreen({ navigation }) {
 }
 
 function TabButton({ label, active, onPress }) {
+    const { colors } = useTheme();
+    const styles = useMemo(() => makeStyles(colors), [colors]);
     return (
         <Pressable style={[styles.tab, active && styles.tabActive]} onPress={onPress}>
             <Text style={[styles.tabText, active && styles.tabTextActive]}>{label}</Text>
@@ -202,15 +207,15 @@ function TabButton({ label, active, onPress }) {
     );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c) => StyleSheet.create({
     screen: { flex: 1 },
     center: { flex: 1, alignItems: "center", justifyContent: "center" },
 
     tabs: {
         flexDirection: "row",
-        backgroundColor: "#fff",
+        backgroundColor: c.surface,
         borderBottomWidth: 1,
-        borderBottomColor: "#e5e7eb",
+        borderBottomColor: c.border,
     },
     tab: {
         flex: 1,
@@ -219,32 +224,32 @@ const styles = StyleSheet.create({
         borderBottomWidth: 2,
         borderBottomColor: "transparent",
     },
-    tabActive: { borderBottomColor: "#111827" },
-    tabText: { fontSize: 15, fontWeight: "600", color: "#9ca3af" },
-    tabTextActive: { color: "#111827" },
+    tabActive: { borderBottomColor: c.primary },
+    tabText: { fontSize: 15, fontWeight: "600", color: c.textFaint },
+    tabTextActive: { color: c.text },
 
     list: { padding: 16, gap: 10 },
     card: {
-        backgroundColor: "#fff",
+        backgroundColor: c.surface,
         borderRadius: 10,
         borderWidth: 1,
-        borderColor: "#e5e7eb",
+        borderColor: c.border,
         padding: 16,
         gap: 8,
     },
-    title: { fontSize: 16, fontWeight: "700", color: "#111827" },
-    subtitle: { color: "#6b7280" },
-    hint: { fontSize: 13, color: "#9ca3af" },
-    muted: { color: "#6b7280", textAlign: "center", marginTop: 24 },
+    title: { fontSize: 16, fontWeight: "700", color: c.text },
+    subtitle: { color: c.textMuted },
+    hint: { fontSize: 13, color: c.textFaint },
+    muted: { color: c.textMuted, textAlign: "center", marginTop: 24 },
 
     outline: {
         borderWidth: 1,
-        borderColor: "#111827",
+        borderColor: c.primary,
         borderRadius: 8,
         padding: 12,
         alignItems: "center",
         marginTop: 4,
     },
-    outlineText: { fontWeight: "600", color: "#111827" },
+    outlineText: { fontWeight: "600", color: c.text },
     disabled: { opacity: 0.4 },
 });

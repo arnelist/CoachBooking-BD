@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useTheme } from "../context/ThemeContext";
+import { useState, useMemo } from 'react';
 import { Text, TextInput, Pressable, ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
 import { sendPasswordResetEmail } from 'firebase/auth';
 import { auth } from '../services/firebase';
 import { authErrorMessage } from '../utils/authErrors';
 
 export default function ForgotPasswordScreen({ navigation }) {
+    const { colors } = useTheme();
+    const styles = useMemo(() => makeStyles(colors), [colors]);
     const [email, setEmail] = useState('');
     const [loading, setLoading] = useState(false);
     const [sent, setSent] = useState(false);
@@ -37,11 +40,11 @@ export default function ForgotPasswordScreen({ navigation }) {
                 <Text style={styles.text}>If an account with this email exists, we sent a link to reset the password.</Text>
             ) : (
                 <>
-                    <TextInput style={styles.input} placeholder="example@email.com" value={email} onChangeText={setEmail}
+                    <TextInput placeholderTextColor={colors.textFaint} style={styles.input} placeholder="example@email.com" value={email} onChangeText={setEmail}
                         autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
                     {!!error && <Text style={styles.error}>{error}</Text>}
                     <Pressable style={styles.button} onPress={handleSend} disabled={loading}>
-                        {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Send link</Text>}
+                        {loading ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.buttonText}>Send link</Text>}
                     </Pressable>
                 </>
             )}
@@ -52,7 +55,7 @@ export default function ForgotPasswordScreen({ navigation }) {
     );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c) => StyleSheet.create({
     container:
     { 
         flex: 1, 
@@ -62,6 +65,7 @@ const styles = StyleSheet.create({
     },
     title: 
     { 
+        color: c.text,
         fontSize: 28, 
         fontWeight: "700", 
         textAlign: "center", 
@@ -69,35 +73,36 @@ const styles = StyleSheet.create({
     },
     text: 
     { 
-        color: '#6b7280', 
+        color: c.textMuted, 
         textAlign: 'center' 
     },
     input: 
     { 
+        color: c.text,
         borderWidth: 1, 
-        borderColor: "#ccc", 
+        borderColor: c.borderStrong, 
         borderRadius: 8, 
         padding: 12, 
         fontSize: 16 
     },
-    error: { color: "#dc2626" },
+    error: { color: c.danger },
     button: 
     { 
-        backgroundColor: "#111827", 
+        backgroundColor: c.primary, 
         padding: 14, 
         borderRadius: 8, 
         alignItems: "center" 
     },
     buttonText: 
     { 
-        color: "#fff", 
+        color: c.onPrimary, 
         fontWeight: "600", 
         fontSize: 16 
     },
     link: 
     { 
         textAlign: "center", 
-        color: "#2563eb", 
+        color: c.accent, 
         marginTop: 8 
     },
 });

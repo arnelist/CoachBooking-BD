@@ -1,3 +1,4 @@
+import { useTheme } from "../context/ThemeContext";
 import { useEffect, useMemo, useState } from "react";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -24,10 +25,10 @@ for (let m = FIRST_START; m <= LAST_START; m += STEP) {
 const DURATION_OPTIONS = [30, 45, 60, 90, 120].map((min) => ({ value: min, label: `${min} min` }));
 
 const STATUS = {
-    free: { label: "Free", bg: "#dcfce7", color: "#166534" },
-    held: { label: "Payment pending", bg: "#fef3c7", color: "#92400e" },
-    booked: { label: "Booked", bg: "#dbeafe", color: "#1e40af" },
-    past: { label: "Past", bg: "#f3f4f6", color: "#6b7280" },
+    free: { label: "Free", tone: "success" },
+    held: { label: "Payment pending", tone: "warning" },
+    booked: { label: "Booked", tone: "info" },
+    past: { label: "Past", tone: "neutral" },
 };
 
 function overlaps(slots, start, end) {
@@ -37,6 +38,8 @@ function overlaps(slots, start, end) {
 }
 
 export default function TrainerScheduleScreen() {
+    const { colors } = useTheme();
+    const styles = useMemo(() => makeStyles(colors), [colors]);
     const { user, trainer } = useAuth();
     const days = useMemo(() => getNextDays(DAYS_AHEAD), []);
     const [selectedDay, setSelectedDay] = useState(days[0].key);
@@ -166,7 +169,7 @@ export default function TrainerScheduleScreen() {
                 onPress={handleAdd}
                 disabled={saving}
                 >
-                {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Add slot</Text>}
+                {saving ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.buttonText}>Add slot</Text>}
                 </Pressable>
             </View>
 
@@ -185,13 +188,13 @@ export default function TrainerScheduleScreen() {
                         <Text style={styles.slotTime}>
                         {slot.startTime}–{slot.endTime}
                         </Text>
-                        <View style={[styles.badge, { backgroundColor: status.bg }]}>
-                        <Text style={[styles.badgeText, { color: status.color }]}>{status.label}</Text>
+                        <View style={[styles.badge, { backgroundColor: colors.badge[status.tone].bg }]}>
+                        <Text style={[styles.badgeText, { color: colors.badge[status.tone].text }]}>{status.label}</Text>
                         </View>
                     </View>
                     {slot.status === "free" && (
                         <Pressable onPress={() => handleDelete(slot)} hitSlop={10}>
-                        <Ionicons name="trash-outline" size={20} color="#dc2626" />
+                        <Ionicons name="trash-outline" size={20} color={colors.danger} />
                         </Pressable>
                     )}
                     </View>
@@ -202,37 +205,37 @@ export default function TrainerScheduleScreen() {
     )
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c) => StyleSheet.create({
     container: { padding: 16, gap: 12 },
     card: {
-        backgroundColor: "#fff",
+        backgroundColor: c.surface,
         borderRadius: 10,
         borderWidth: 1,
-        borderColor: "#e5e7eb",
+        borderColor: c.border,
         padding: 16,
         gap: 12,
     },
-    sectionTitle: { fontSize: 16, fontWeight: "700" },
-    muted: { color: "#6b7280" },
-    error: { color: "#dc2626" },
+    sectionTitle: { color: c.text, fontSize: 16, fontWeight: "700" },
+    muted: { color: c.textMuted },
+    error: { color: c.danger },
 
-    button: { backgroundColor: "#111827", padding: 14, borderRadius: 8, alignItems: "center" },
+    button: { backgroundColor: c.primary, padding: 14, borderRadius: 8, alignItems: "center" },
     buttonDisabled: { opacity: 0.6 },
-    buttonText: { color: "#fff", fontWeight: "600", fontSize: 16 },
+    buttonText: { color: c.onPrimary, fontWeight: "600", fontSize: 16 },
 
     slot: {
         flexDirection: "row",
         alignItems: "center",
         gap: 12,
-        backgroundColor: "#fff",
+        backgroundColor: c.surface,
         borderRadius: 8,
         borderWidth: 1,
-        borderColor: "#e5e7eb",
+        borderColor: c.border,
         padding: 12,
     },
     slotPast: { opacity: 0.5 },
     slotInfo: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
-    slotTime: { fontSize: 16, fontWeight: "600" },
+    slotTime: { color: c.text, fontSize: 16, fontWeight: "600" },
     badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
     badgeText: { fontSize: 12, fontWeight: "600" },
 });

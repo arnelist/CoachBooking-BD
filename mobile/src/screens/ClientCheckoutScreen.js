@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useTheme } from "../context/ThemeContext";
+import { useEffect, useState, useMemo } from "react";
 import { View, Text, Pressable, ActivityIndicator, Alert, StyleSheet } from "react-native";
 import { doc, onSnapshot } from "firebase/firestore";
 import { useStripe } from "@stripe/stripe-react-native";
@@ -14,6 +15,8 @@ function formatCountdown(ms) {
 }
 
 export default function ClientCheckoutScreen({ route, navigation }) {
+    const { colors, isDark } = useTheme();
+    const styles = useMemo(() => makeStyles(colors), [colors]);
     const { reservationId, clientSecret } = route.params;
     const { initPaymentSheet, presentPaymentSheet } = useStripe();
     const [reservation, setReservation] = useState(undefined); // undefined - loading, null - not found
@@ -42,11 +45,32 @@ export default function ClientCheckoutScreen({ route, navigation }) {
             paymentIntentClientSecret: clientSecret,
             merchantDisplayName: "CoachBooking",
             returnURL: Linking.createURL("stripe-redirect"),
+            //The payment form follows the app theme
+            style: isDark ? "alwaysDark" : "alwaysLight",
+            appearance: {
+                colors: {
+                    primary: colors.primary,
+                    background: colors.background,
+                    componentBackground: colors.surface,
+                    componentBorder: colors.borderStrong,
+                    componentDivider: colors.border,
+                    primaryText: colors.text,
+                    secondaryText: colors.textMuted,
+                    componentText: colors.text,
+                    placeholderText: colors.textFaint,
+                    icon: colors.textMuted,
+                    error: colors.danger,
+                },
+                //Dark text on the light "Pay" button in dark mode
+                primaryButton: {
+                    colors: { background: colors.primary, text: colors.onPrimary, border: colors.primary },
+                },
+            },
         }).then(({ error }) => {
             if (error) Alert.alert("Payment unavailable", error.message);
             else setSheetReady(true);
         });
-    }, [clientSecret, initPaymentSheet]);
+    }, [clientSecret, initPaymentSheet, isDark, colors]);
 
     const isPending = reservation?.status === "pending";
     const isConfirmed = reservation?.status === "confirmed";
@@ -137,7 +161,7 @@ export default function ClientCheckoutScreen({ route, navigation }) {
                     disabled={!canPay}
                 >
                     {paying ? (
-                        <ActivityIndicator color="#fff"/>
+                        <ActivityIndicator color={colors.onPrimary}/>
                     ) : (
                         <Text style={styles.buttonText}>Pay {formatPrice(reservation.priceCents)}</Text>
                     )}
@@ -151,6 +175,8 @@ export default function ClientCheckoutScreen({ route, navigation }) {
 }
 
 function Row({ label, value }) {
+    const { colors } = useTheme();
+    const styles = useMemo(() => makeStyles(colors), [colors]);
     return (
         <View style={styles.row}>
             <Text style={styles.label}>{label}</Text>
@@ -159,36 +185,36 @@ function Row({ label, value }) {
     );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c) => StyleSheet.create({
     screen: { flex: 1 },
     center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 12 },
     container: { flex: 1, padding: 16, gap: 12 },
     card: {
-        backgroundColor: "#fff",
+        backgroundColor: c.surface,
         borderRadius: 10,
         borderWidth: 1,
-        borderColor: "#e5e7eb",
+        borderColor: c.border,
         padding: 16,
         gap: 12,
     },
     row: { flexDirection: "row", justifyContent: "space-between", gap: 12 },
-    label: { color: "#6b7280" },
-    value: { fontWeight: "600", color: "#111827", flexShrink: 1, textAlign: "right" },
-    muted: { color: "#6b7280", textAlign: "center" },
-    bold: { fontWeight: "700", color: "#111827" },
-    error: { color: "#dc2626" },
-    successTitle: { fontSize: 22, fontWeight: "700", color: "#111827" },
+    label: { color: c.textMuted },
+    value: { fontWeight: "600", color: c.text, flexShrink: 1, textAlign: "right" },
+    muted: { color: c.textMuted, textAlign: "center" },
+    bold: { fontWeight: "700", color: c.text },
+    error: { color: c.danger },
+    successTitle: { fontSize: 22, fontWeight: "700", color: c.text },
     footer: {
         padding: 16,
         gap: 8,
         borderTopWidth: 1,
-        borderTopColor: "#e5e7eb",
-        backgroundColor: "#fff",
+        borderTopColor: c.border,
+        backgroundColor: c.surface,
     },
-    button: { backgroundColor: "#111827", padding: 14, borderRadius: 8, alignItems: "center" },
+    button: { backgroundColor: c.primary, padding: 14, borderRadius: 8, alignItems: "center" },
     fullWidth: { alignSelf: "stretch", marginTop: 8 },
     buttonDisabled: { opacity: 0.4 },
-    buttonText: { color: "#fff", fontWeight: "600", fontSize: 16 },
+    buttonText: { color: c.onPrimary, fontWeight: "600", fontSize: 16 },
     secondary: { padding: 12, alignItems: "center" },
-    secondaryText: { color: "#111827", fontWeight: "600", fontSize: 16 },
+    secondaryText: { color: c.text, fontWeight: "600", fontSize: 16 },
 });

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useTheme } from "../context/ThemeContext";
+import { useEffect, useState, useMemo } from "react";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert, StyleSheet } from "react-native";
 import { doc, onSnapshot } from "firebase/firestore";
 import QRCode from "react-native-qrcode-svg";
@@ -7,6 +8,8 @@ import { getCheckInCode, markAttendance } from "../services/reservations";
 import { authErrorMessage } from "../utils/authErrors";
 
 export default function TrainerCheckInScreen({ route, navigation }) {
+    const { colors } = useTheme();
+    const styles = useMemo(() => makeStyles(colors), [colors]);
     const { reservationId } = route.params;
     const [reservation, setReservation] = useState(undefined); // undefined - loading, null - not found
     const [code, setCode] = useState(null);
@@ -109,21 +112,22 @@ export default function TrainerCheckInScreen({ route, navigation }) {
     );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c) => StyleSheet.create({
     center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 12 },
     container: { flexGrow: 1, alignItems: "center", padding: 24, gap: 8 },
-    name: { fontSize: 20, fontWeight: "700", color: "#111827" },
-    muted: { color: "#6b7280", textAlign: "center" },
-    error: { color: "#dc2626", textAlign: "center" },
+    name: { fontSize: 20, fontWeight: "700", color: c.text },
+    muted: { color: c.textMuted, textAlign: "center" },
+    error: { color: c.danger, textAlign: "center" },
     qrBox: {
         width: 260,
         height: 260,
         alignItems: "center",
         justifyContent: "center",
+        //The QR code keeps a light background in dark mode, so it stays scannable
         backgroundColor: "#fff",
         borderRadius: 10,
         borderWidth: 1,
-        borderColor: "#e5e7eb",
+        borderColor: c.border,
         marginVertical: 12,
         padding: 12,
     },
@@ -132,16 +136,16 @@ const styles = StyleSheet.create({
     outline: {
         flex: 1,
         borderWidth: 1,
-        borderColor: "#111827",
+        borderColor: c.primary,
         borderRadius: 8,
         padding: 14,
         alignItems: "center",
-        backgroundColor: "#fff",
+        backgroundColor: c.background,
     },
-    outlineText: { fontWeight: "600", fontSize: 16, color: "#111827" },
+    outlineText: { fontWeight: "600", fontSize: 16, color: c.text },
     disabled: { opacity: 0.4 },
-    doneTitle: { fontSize: 22, fontWeight: "700", color: "#111827" },
-    button: { backgroundColor: "#111827", padding: 14, borderRadius: 8, alignItems: "center" },
+    doneTitle: { fontSize: 22, fontWeight: "700", color: c.text },
+    button: { backgroundColor: c.primary, padding: 14, borderRadius: 8, alignItems: "center" },
     fullWidth: { alignSelf: "stretch", marginTop: 8 },
-    buttonText: { color: "#fff", fontWeight: "600", fontSize: 16 },
+    buttonText: { color: c.onPrimary, fontWeight: "600", fontSize: 16 },
 });

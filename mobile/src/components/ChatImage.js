@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
+import { useTheme } from "../context/ThemeContext";
+import { useEffect, useState, useMemo } from "react";
 import { View, Image, Modal, Pressable, ActivityIndicator, StyleSheet } from "react-native";
 import { getDownloadURL, ref } from "firebase/storage";
 import { storage } from "../services/firebase";
 
 //Photo of a chat message. Tap to see it full screen
 export default function ChatImage({ path }) {
+    const { colors } = useTheme();
+    const styles = useMemo(() => makeStyles(colors), [colors]);
     const [url, setUrl] = useState(null);
     const [failed, setFailed] = useState(false);
     const [open, setOpen] = useState(false);
@@ -45,13 +48,13 @@ export default function ChatImage({ path }) {
     );
 }
 
-const styles = StyleSheet.create({
-    thumb: { width: 220, height: 165, borderRadius: 10, backgroundColor: "#e5e7eb" },
+const makeStyles = (c) => StyleSheet.create({
+    thumb: { width: 220, height: 165, borderRadius: 10, backgroundColor: c.border },
     placeholder: {
         width: 220,
         height: 165,
         borderRadius: 10,
-        backgroundColor: "#e5e7eb",
+        backgroundColor: c.border,
         alignItems: "center",
         justifyContent: "center",
     },

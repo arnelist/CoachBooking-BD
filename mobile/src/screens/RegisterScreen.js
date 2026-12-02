@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useTheme } from "../context/ThemeContext";
+import { useState, useMemo } from 'react';
 import { Text, TextInput, Pressable, ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet, ScrollView } from 'react-native';
 import { createUserWithEmailAndPassword, deleteUser, sendEmailVerification, updateProfile } from 'firebase/auth';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
@@ -7,6 +8,8 @@ import { authErrorMessage } from '../utils/authErrors';
 import { formatName } from '../utils/format';
 
 export default function RegisterScreen({ navigation }) {
+    const { colors } = useTheme();
+    const styles = useMemo(() => makeStyles(colors), [colors]);
 
     const [firstName, setFirstName] = useState('');
     const [lastName, setLastName] = useState('');
@@ -68,6 +71,7 @@ export default function RegisterScreen({ navigation }) {
             <Text style={styles.title}>Client Registration</Text>
 
             <TextInput
+                placeholderTextColor={colors.textFaint}
                 style={styles.input}
                 placeholder="First Name..."
                 value={firstName}
@@ -76,6 +80,7 @@ export default function RegisterScreen({ navigation }) {
                 autoComplete="given-name"
             />
             <TextInput
+                placeholderTextColor={colors.textFaint}
                 style={styles.input}
                 placeholder="Last Name..."
                 value={lastName}
@@ -84,6 +89,7 @@ export default function RegisterScreen({ navigation }) {
                 autoComplete="family-name"
             />
             <TextInput
+                placeholderTextColor={colors.textFaint}
                 style={styles.input}
                 placeholder="example@email.com"
                 value={email}
@@ -93,6 +99,7 @@ export default function RegisterScreen({ navigation }) {
                 autoComplete="email"
             />
             <TextInput
+                placeholderTextColor={colors.textFaint}
                 style={styles.input}
                 placeholder="Password..."
                 value={password}
@@ -101,6 +108,7 @@ export default function RegisterScreen({ navigation }) {
                 autoComplete="new-password"
             />
             <TextInput
+                placeholderTextColor={colors.textFaint}
                 style={styles.input}
                 placeholder="Confirm Password..."
                 value={password2}
@@ -112,7 +120,7 @@ export default function RegisterScreen({ navigation }) {
             {!!error && <Text style={styles.error}>{error}</Text>}
 
             <Pressable style={styles.button} onPress={handleRegister} disabled={loading}>
-                {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Sign Up</Text>}
+                {loading ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.buttonText}>Sign Up</Text>}
             </Pressable>
 
             <Pressable onPress={() => navigation.popTo('Login')}>
@@ -127,12 +135,12 @@ export default function RegisterScreen({ navigation }) {
     );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c) => StyleSheet.create({
     container: { flexGrow: 1, justifyContent: "center", padding: 24, gap: 12 },
-    title: { fontSize: 26, fontWeight: "700", textAlign: "center" },
-    input: { borderWidth: 1, borderColor: "#ccc", borderRadius: 8, padding: 12, fontSize: 16 },
-    error: { color: "#dc2626" },
-    button: { padding: 14, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: "#111827" },
-    buttonText: { color: "#fff", fontWeight: "600", fontSize: 16 },
-    link: { textAlign: "center", color: "#2563eb", marginTop: 8 },
+    title: { color: c.text, fontSize: 26, fontWeight: "700", textAlign: "center" },
+    input: { color: c.text, borderWidth: 1, borderColor: c.borderStrong, borderRadius: 8, padding: 12, fontSize: 16 },
+    error: { color: c.danger },
+    button: { padding: 14, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: c.primary },
+    buttonText: { color: c.onPrimary, fontWeight: "600", fontSize: 16 },
+    link: { textAlign: "center", color: c.accent, marginTop: 8 },
 });

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useTheme } from "../context/ThemeContext";
+import { useEffect, useState, useMemo } from "react";
 import { View, Text, FlatList, ActivityIndicator, StyleSheet } from "react-native";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "../services/firebase";
@@ -6,6 +7,8 @@ import ListItem from "../components/ListItem";
 import { authErrorMessage } from "../utils/authErrors";
 
 export default function ClientLocationsScreen({ navigation }) {
+    const { colors } = useTheme();
+    const styles = useMemo(() => makeStyles(colors), [colors]);
     const [locations, setLocations] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -58,9 +61,9 @@ export default function ClientLocationsScreen({ navigation }) {
     );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c) => StyleSheet.create({
     center: { flex: 1, alignItems: "center", justifyContent: "center" },
     list: { padding: 16, gap: 10 },
-    hint: { color: "#6b7280", marginBottom: 4 },
-    muted: { color: "#6b7280", textAlign: "center", marginTop: 24 },
+    hint: { color: c.textMuted, marginBottom: 4 },
+    muted: { color: c.textMuted, textAlign: "center", marginTop: 24 },
 });

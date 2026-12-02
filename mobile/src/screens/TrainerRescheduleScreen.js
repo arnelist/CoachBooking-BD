@@ -1,3 +1,4 @@
+import { useTheme } from "../context/ThemeContext";
 import { useEffect, useMemo, useState } from "react";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert, StyleSheet } from "react-native";
 import { collection, doc, onSnapshot, query, where } from "firebase/firestore";
@@ -11,6 +12,8 @@ import { authErrorMessage } from "../utils/authErrors";
 const lengthOf = (item) => timeToMinutes(item.endTime) - timeToMinutes(item.startTime);
 
 export default function TrainerRescheduleScreen({ route, navigation }) {
+    const { colors } = useTheme();
+    const styles = useMemo(() => makeStyles(colors), [colors]);
     const { reservationId } = route.params;
     const { user } = useAuth();
     const days = useMemo(() => getNextDays(7), []);
@@ -140,7 +143,7 @@ export default function TrainerRescheduleScreen({ route, navigation }) {
                     disabled={!selectedSlot || saving}
                 >
                     {saving ? (
-                        <ActivityIndicator color="#fff" />
+                        <ActivityIndicator color={colors.onPrimary} />
                     ) : (
                         <Text style={styles.buttonText}>
                             {selectedSlot ? `Move to ${selectedSlot.startTime}–${selectedSlot.endTime}` : "Choose a new time"}
@@ -152,41 +155,41 @@ export default function TrainerRescheduleScreen({ route, navigation }) {
     );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c) => StyleSheet.create({
     screen: { flex: 1 },
     center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
     container: { padding: 16, gap: 12 },
     card: {
-        backgroundColor: "#fff",
+        backgroundColor: c.surface,
         borderRadius: 10,
         borderWidth: 1,
-        borderColor: "#e5e7eb",
+        borderColor: c.border,
         padding: 16,
         gap: 4,
     },
-    label: { fontSize: 13, fontWeight: "600", color: "#6b7280" },
-    title: { fontSize: 16, fontWeight: "700", color: "#111827" },
-    muted: { color: "#6b7280" },
-    sectionTitle: { fontSize: 16, fontWeight: "700", marginTop: 4 },
+    label: { fontSize: 13, fontWeight: "600", color: c.textMuted },
+    title: { fontSize: 16, fontWeight: "700", color: c.text },
+    muted: { color: c.textMuted },
+    sectionTitle: { color: c.text, fontSize: 16, fontWeight: "700", marginTop: 4 },
     slots: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     slot: {
         paddingVertical: 10,
         paddingHorizontal: 14,
         borderRadius: 8,
         borderWidth: 1,
-        borderColor: "#d1d5db",
-        backgroundColor: "#fff",
+        borderColor: c.borderStrong,
+        backgroundColor: c.surface,
     },
-    slotActive: { backgroundColor: "#111827", borderColor: "#111827" },
-    slotText: { fontSize: 15, fontWeight: "600", color: "#111827" },
-    textOnDark: { color: "#fff" },
+    slotActive: { backgroundColor: c.primary, borderColor: c.primary },
+    slotText: { fontSize: 15, fontWeight: "600", color: c.text },
+    textOnDark: { color: c.onPrimary },
     footer: {
         padding: 16,
         borderTopWidth: 1,
-        borderTopColor: "#e5e7eb",
-        backgroundColor: "#fff",
+        borderTopColor: c.border,
+        backgroundColor: c.surface,
     },
-    button: { backgroundColor: "#111827", padding: 14, borderRadius: 8, alignItems: "center" },
+    button: { backgroundColor: c.primary, padding: 14, borderRadius: 8, alignItems: "center" },
     buttonDisabled: { opacity: 0.4 },
-    buttonText: { color: "#fff", fontWeight: "600", fontSize: 16 },
+    buttonText: { color: c.onPrimary, fontWeight: "600", fontSize: 16 },
 });

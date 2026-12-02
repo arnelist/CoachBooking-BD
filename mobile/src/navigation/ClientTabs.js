@@ -5,12 +5,13 @@ import ClientLocationsScreen from "../screens/ClientLocationsScreen";
 import ClientTrainersScreen from "../screens/ClientTrainersScreen";
 import ClientTrainerScreen from "../screens/ClientTrainerScreen";
 import ClientReservationsScreen from "../screens/ClientReservationsScreen";
-import ClientProfileScreen from "../screens/ClientProfileScreen";
+import { ClientProfileStack } from "./ProfileStack";
 import ClientCheckoutScreen from "../screens/ClientCheckoutScreen";
 import ClientCheckInScreen from "../screens/ClientCheckInScreen";
 import MessagesStack from "./MessagesStack";
 import { useAuth } from "../context/AuthContext";
 import { useConversations } from "../hooks/useConversations";
+import { useTheme } from "../context/ThemeContext";
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -68,14 +69,15 @@ function ReservationsStack() {
 }
 
 export default function ClientTabs() {
+    const { colors } = useTheme();
     const { user, profile } = useAuth();
     const { unreadTotal } = useConversations(user.uid, profile.role);
 
     return (
         <Tab.Navigator
             screenOptions={({ route }) => ({
-                tabBarActiveTintColor: "#111827",
-                tabBarInactiveTintColor: "#9ca3af",
+                tabBarActiveTintColor: colors.primary,
+                tabBarInactiveTintColor: colors.textFaint,
                 tabBarIcon: ({ color, size }) => (
                     <Ionicons name={ICONS[route.name]} size={size} color={color} />
                 ),
@@ -97,8 +99,9 @@ export default function ClientTabs() {
                 options={{ headerShown: false, tabBarBadge: unreadTotal > 0 ? unreadTotal : undefined }}
             />
             <Tab.Screen
-                name="Profile" 
-                component={ClientProfileScreen} 
+                name="Profile"
+                component={ClientProfileStack}
+                options={{ headerShown: false }}
             />
         </Tab.Navigator>
     );

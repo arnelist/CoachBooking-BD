@@ -1,3 +1,4 @@
+import { useTheme } from "../context/ThemeContext";
 import { useEffect, useMemo, useState } from "react";
 import { View, Text, Pressable, FlatList, ActivityIndicator, Alert, StyleSheet } from "react-native";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
@@ -26,6 +27,8 @@ const STATUS_OPTIONS = [
 const isChatActive = (r, now) => ["confirmed", "checkedIn"].includes(r.status) && r.endAt.toMillis() > now;
 
 export default function TrainerReservationsScreen({ navigation }) {
+    const { colors } = useTheme();
+    const styles = useMemo(() => makeStyles(colors), [colors]);
     const { user, profile } = useAuth();
     const { conversations } = useConversations(user.uid, profile.role);
     //Reservations that already have a chat with messages
@@ -163,40 +166,40 @@ export default function TrainerReservationsScreen({ navigation }) {
     );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c) => StyleSheet.create({
     list: { padding: 16, gap: 10 },
     header: { gap: 10, marginBottom: 2 },
-    muted: { color: "#6b7280", textAlign: "center", marginTop: 24 },
+    muted: { color: c.textMuted, textAlign: "center", marginTop: 24 },
     card: {
-        backgroundColor: "#fff",
+        backgroundColor: c.surface,
         borderRadius: 10,
         borderWidth: 1,
-        borderColor: "#e5e7eb",
+        borderColor: c.border,
         padding: 16,
         gap: 8,
     },
-    title: { fontSize: 16, fontWeight: "700", color: "#111827" },
-    subtitle: { color: "#6b7280" },
+    title: { fontSize: 16, fontWeight: "700", color: c.text },
+    subtitle: { color: c.textMuted },
     actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
     outline: {
         flexGrow: 1,
         minWidth: 100,
         borderWidth: 1,
-        borderColor: "#111827",
+        borderColor: c.primary,
         borderRadius: 8,
         padding: 12,
         alignItems: "center",
     },
-    outlineText: { fontWeight: "600", color: "#111827" },
+    outlineText: { fontWeight: "600", color: c.text },
     messageButton: {
         borderWidth: 1,
-        borderColor: "#111827",
+        borderColor: c.primary,
         borderRadius: 8,
         padding: 12,
         alignItems: "center",
         marginTop: 4,
     },
     disabled: { opacity: 0.4 },
-    dark: { backgroundColor: "#111827" },
-    darkText: { color: "#fff" },
+    dark: { backgroundColor: c.primary },
+    darkText: { color: c.onPrimary },
 });

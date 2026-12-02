@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useTheme } from "../context/ThemeContext";
+import { useEffect, useRef, useState, useMemo } from "react";
 import {
     View,
     Text,
@@ -36,6 +37,8 @@ const PHOTO_QUALITY = 0.5;
 
 //The conversation ID is the reservation ID
 export default function ChatScreen({ route, navigation }) {
+    const { colors } = useTheme();
+    const styles = useMemo(() => makeStyles(colors), [colors]);
     const { conversationId } = route.params;
     const { user, profile } = useAuth();
     const { unreadField, otherName } = roleFields(profile.role);
@@ -225,9 +228,10 @@ export default function ChatScreen({ route, navigation }) {
             {isOpen ? (
                 <View style={styles.inputRow}>
                     <Pressable style={styles.attach} onPress={handleAttach} disabled={sending}>
-                        <Ionicons name="camera-outline" size={26} color={sending ? "#9ca3af" : "#111827"} />
+                        <Ionicons name="camera-outline" size={26} color={sending ? colors.textFaint : colors.text} />
                     </Pressable>
                     <TextInput
+                        placeholderTextColor={colors.textFaint}
                         style={styles.input}
                         placeholder="Message..."
                         value={text}
@@ -240,7 +244,7 @@ export default function ChatScreen({ route, navigation }) {
                         onPress={handleSend}
                         disabled={!text.trim() || sending}
                     >
-                        {sending ? <ActivityIndicator color="#fff" /> : <Ionicons name="send" size={18} color="#fff" />}
+                        {sending ? <ActivityIndicator color={colors.onPrimary} /> : <Ionicons name="send" size={18} color={colors.onPrimary} />}
                     </Pressable>
                 </View>
             ) : (
@@ -252,27 +256,27 @@ export default function ChatScreen({ route, navigation }) {
     );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c) => StyleSheet.create({
     screen: { flex: 1 },
     center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
-    muted: { color: "#6b7280", textAlign: "center" },
+    muted: { color: c.textMuted, textAlign: "center" },
     empty: { position: "absolute", top: 24, left: 0, right: 0 },
     list: { padding: 12, gap: 6 },
     bubble: { maxWidth: "80%", borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8, gap: 4 },
-    mine: { alignSelf: "flex-end", backgroundColor: "#111827" },
-    theirs: { alignSelf: "flex-start", backgroundColor: "#fff", borderWidth: 1, borderColor: "#e5e7eb" },
-    mineText: { color: "#fff", fontSize: 15 },
-    theirsText: { color: "#111827", fontSize: 15 },
-    time: { fontSize: 11, color: "#9ca3af", alignSelf: "flex-end" },
-    mineTime: { color: "#d1d5db" },
-    error: { color: "#dc2626", textAlign: "center", paddingHorizontal: 12, paddingTop: 6 },
+    mine: { alignSelf: "flex-end", backgroundColor: c.primary },
+    theirs: { alignSelf: "flex-start", backgroundColor: c.surface, borderWidth: 1, borderColor: c.border },
+    mineText: { color: c.onPrimary, fontSize: 15 },
+    theirsText: { color: c.text, fontSize: 15 },
+    time: { fontSize: 11, color: c.textFaint, alignSelf: "flex-end" },
+    mineTime: { color: c.onPrimary, opacity: 0.7 },
+    error: { color: c.danger, textAlign: "center", paddingHorizontal: 12, paddingTop: 6 },
     readOnly: {
-        color: "#6b7280",
+        color: c.textMuted,
         textAlign: "center",
         padding: 14,
         borderTopWidth: 1,
-        borderTopColor: "#e5e7eb",
-        backgroundColor: "#fff",
+        borderTopColor: c.border,
+        backgroundColor: c.surface,
     },
     inputRow: {
         flexDirection: "row",
@@ -280,15 +284,16 @@ const styles = StyleSheet.create({
         gap: 8,
         padding: 10,
         borderTopWidth: 1,
-        borderTopColor: "#e5e7eb",
-        backgroundColor: "#fff",
+        borderTopColor: c.border,
+        backgroundColor: c.surface,
     },
     attach: { width: 38, height: 38, alignItems: "center", justifyContent: "center" },
     input: {
+        color: c.text,
         flex: 1,
         maxHeight: 110,
         borderWidth: 1,
-        borderColor: "#e5e7eb",
+        borderColor: c.border,
         borderRadius: 18,
         paddingHorizontal: 14,
         paddingVertical: 8,
@@ -298,7 +303,7 @@ const styles = StyleSheet.create({
         width: 38,
         height: 38,
         borderRadius: 19,
-        backgroundColor: "#111827",
+        backgroundColor: c.primary,
         alignItems: "center",
         justifyContent: "center",
     },

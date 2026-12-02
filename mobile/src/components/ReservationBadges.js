@@ -1,24 +1,26 @@
+import { useTheme } from "../context/ThemeContext";
 import { View, Text, StyleSheet } from "react-native";
 
 const STATUS = {
-    confirmed: { label: "Confirmed", bg: "#dbeafe", color: "#1e40af" },
-    checkedIn: { label: "Attended", bg: "#dcfce7", color: "#166534" },
-    noShow: { label: "No-show", bg: "#fee2e2", color: "#991b1b" },
-    cancelled: { label: "Cancelled", bg: "#f3f4f6", color: "#6b7280" },
+    confirmed: { label: "Confirmed", tone: "info" },
+    checkedIn: { label: "Attended", tone: "success" },
+    noShow: { label: "No-show", tone: "danger" },
+    cancelled: { label: "Cancelled", tone: "neutral" },
 };
 
 const PAYMENT = {
-    paid: { label: "Paid", bg: "#dcfce7", color: "#166534" },
-    refunded: { label: "Refunded", bg: "#ede9fe", color: "#5b21b6" },
+    paid: { label: "Paid", tone: "success" },
+    refunded: { label: "Refunded", tone: "purple" },
 };
 
-const REFUND_PENDING = { label: "Refund pending", bg: "#fef3c7", color: "#92400e" };
-const RESCHEDULED = { label: "Rescheduled", bg: "#fef3c7", color: "#92400e" };
+const REFUND_PENDING = { label: "Refund pending", tone: "warning" };
+const RESCHEDULED = { label: "Rescheduled", tone: "warning" };
 
-function Badge({ label, bg, color }) {
+function Badge({ label, tone }) {
+    const { colors } = useTheme();
     return (
-        <View style={[styles.badge, { backgroundColor: bg }]}>
-            <Text style={[styles.text, { color }]}>{label}</Text>
+        <View style={[styles.badge, { backgroundColor: colors.badge[tone].bg }]}>
+            <Text style={[styles.text, { color: colors.badge[tone].text }]}>{label}</Text>
         </View>
     );
 }

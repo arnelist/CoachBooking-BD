@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useTheme } from "../context/ThemeContext";
+import { useEffect, useRef, useState, useMemo } from "react";
 import { View, Text, Pressable, ActivityIndicator, Alert, Linking, StyleSheet } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { doc, onSnapshot } from "firebase/firestore";
@@ -8,6 +9,8 @@ import { authErrorMessage } from "../utils/authErrors";
 import * as Location from "expo-location";
 
 export default function ClientCheckInScreen({ route, navigation }) {
+    const { colors } = useTheme();
+    const styles = useMemo(() => makeStyles(colors), [colors]);
     const { reservationId } = route.params;
     const [permission, requestPermission] = useCameraPermissions();
     const [reservation, setReservation] = useState(undefined); // undefined - loading, null - not found
@@ -110,7 +113,7 @@ export default function ClientCheckInScreen({ route, navigation }) {
                 />
                 {busy && (
                     <View style={styles.overlay}>
-                        <ActivityIndicator color="#fff" />
+                        <ActivityIndicator color={colors.onPrimary} />
                         <Text style={styles.overlayText}>Checking in...</Text>
                     </View>
                 )}
@@ -126,10 +129,10 @@ export default function ClientCheckInScreen({ route, navigation }) {
     );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c) => StyleSheet.create({
     center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 12 },
     container: { flex: 1, padding: 16, gap: 12 },
-    muted: { color: "#6b7280", textAlign: "center" },
+    muted: { color: c.textMuted, textAlign: "center" },
     cameraBox: {
         width: "100%",
         aspectRatio: 1,
@@ -146,16 +149,16 @@ const styles = StyleSheet.create({
     },
     overlayText: { color: "#fff", fontWeight: "600" },
     card: {
-        backgroundColor: "#fff",
+        backgroundColor: c.surface,
         borderRadius: 10,
         borderWidth: 1,
-        borderColor: "#e5e7eb",
+        borderColor: c.border,
         padding: 16,
         gap: 4,
     },
-    cardTitle: { fontSize: 16, fontWeight: "700", color: "#111827" },
-    doneTitle: { fontSize: 22, fontWeight: "700", color: "#111827" },
-    button: { backgroundColor: "#111827", padding: 14, borderRadius: 8, alignItems: "center" },
+    cardTitle: { fontSize: 16, fontWeight: "700", color: c.text },
+    doneTitle: { fontSize: 22, fontWeight: "700", color: c.text },
+    button: { backgroundColor: c.primary, padding: 14, borderRadius: 8, alignItems: "center" },
     fullWidth: { alignSelf: "stretch", marginTop: 8 },
-    buttonText: { color: "#fff", fontWeight: "600", fontSize: 16 },
+    buttonText: { color: c.onPrimary, fontWeight: "600", fontSize: 16 },
 });

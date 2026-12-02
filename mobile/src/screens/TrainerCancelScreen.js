@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useTheme } from "../context/ThemeContext";
+import { useEffect, useState, useMemo } from "react";
 import { View, Text, TextInput, Pressable, ScrollView, ActivityIndicator, Alert, StyleSheet } from "react-native";
 import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "../services/firebase";
@@ -7,6 +8,8 @@ import { formatPrice } from "../utils/price";
 import { authErrorMessage } from "../utils/authErrors";
 
 export default function TrainerCancelScreen({ route, navigation }) {
+    const { colors } = useTheme();
+    const styles = useMemo(() => makeStyles(colors), [colors]);
     const { reservationId } = route.params;
     const [reservation, setReservation] = useState(undefined); // undefined - loading, null - not found
     const [reason, setReason] = useState("");
@@ -71,6 +74,7 @@ export default function TrainerCancelScreen({ route, navigation }) {
 
             <Text style={styles.label}>Reason</Text>
             <TextInput
+                placeholderTextColor={colors.textFaint}
                 style={styles.input}
                 value={reason}
                 onChangeText={setReason}
@@ -86,7 +90,7 @@ export default function TrainerCancelScreen({ route, navigation }) {
                 disabled={!valid || saving}
             >
                 {saving ? (
-                    <ActivityIndicator color="#fff" />
+                    <ActivityIndicator color={colors.onPrimary} />
                 ) : (
                     <Text style={styles.buttonText}>Cancel reservation</Text>
                 )}
@@ -95,32 +99,33 @@ export default function TrainerCancelScreen({ route, navigation }) {
     );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c) => StyleSheet.create({
     center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
     container: { padding: 16, gap: 10 },
     card: {
-        backgroundColor: "#fff",
+        backgroundColor: c.surface,
         borderRadius: 10,
         borderWidth: 1,
-        borderColor: "#e5e7eb",
+        borderColor: c.border,
         padding: 16,
         gap: 4,
     },
-    title: { fontSize: 16, fontWeight: "700", color: "#111827" },
-    muted: { color: "#6b7280" },
-    label: { fontWeight: "600", marginTop: 6 },
+    title: { fontSize: 16, fontWeight: "700", color: c.text },
+    muted: { color: c.textMuted },
+    label: { color: c.text, fontWeight: "600", marginTop: 6 },
     input: {
+        color: c.text,
         borderWidth: 1,
-        borderColor: "#ccc",
+        borderColor: c.borderStrong,
         borderRadius: 8,
         padding: 12,
         minHeight: 90,
         textAlignVertical: "top",
-        backgroundColor: "#fff",
+        backgroundColor: c.surface,
         fontSize: 16,
     },
-    hint: { fontSize: 13, color: "#6b7280" },
-    button: { backgroundColor: "#dc2626", padding: 14, borderRadius: 8, alignItems: "center", marginTop: 6 },
+    hint: { fontSize: 13, color: c.textMuted },
+    button: { backgroundColor: c.danger, padding: 14, borderRadius: 8, alignItems: "center", marginTop: 6 },
     buttonDisabled: { opacity: 0.4 },
-    buttonText: { color: "#fff", fontWeight: "600", fontSize: 16 },
+    buttonText: { color: c.onPrimary, fontWeight: "600", fontSize: 16 },
 });

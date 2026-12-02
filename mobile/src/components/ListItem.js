@@ -1,7 +1,11 @@
+import { useTheme } from "../context/ThemeContext";
+import { useMemo } from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
 export default function ListItem({ title, subtitle, meta, onPress }) {
+    const { colors } = useTheme();
+    const styles = useMemo(() => makeStyles(colors), [colors]);
     return (
         <Pressable
             onPress={onPress}
@@ -12,25 +16,25 @@ export default function ListItem({ title, subtitle, meta, onPress }) {
                 {!!subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
             </View>
             {!!meta && <Text style={styles.meta}>{meta}</Text>}
-            <Ionicons name="chevron-forward" size={20} color="#9ca3af" />
+            <Ionicons name="chevron-forward" size={20} color={colors.textFaint} />
         </Pressable>
     );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c) => StyleSheet.create({
     item: {
         flexDirection: "row",
         alignItems: "center",
         gap: 12,
-        backgroundColor: "#fff",
+        backgroundColor: c.surface,
         borderRadius: 10,
         borderWidth: 1,
-        borderColor: "#e5e7eb",
+        borderColor: c.border,
         padding: 16,
     },
     pressed: { opacity: 0.6 },
     text: { flex: 1, gap: 2 },
-    title: { fontSize: 16, fontWeight: "600", color: "#111827" },
-    subtitle: { color: "#6b7280" },
-    meta: { fontWeight: "600", color: "#111827" },
+    title: { fontSize: 16, fontWeight: "600", color: c.text },
+    subtitle: { color: c.textMuted },
+    meta: { fontWeight: "600", color: c.text },
 });

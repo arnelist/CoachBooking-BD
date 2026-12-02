@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useTheme } from "../context/ThemeContext";
+import { useEffect, useState, useMemo } from "react";
 import { View, Text, FlatList, ActivityIndicator, StyleSheet } from "react-native";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "../services/firebase";
@@ -7,6 +8,8 @@ import { formatPrice } from "../utils/price";
 import { authErrorMessage } from "../utils/authErrors";
 
 export default function ClientTrainersScreen({ route, navigation }) {
+    const { colors } = useTheme();
+    const styles = useMemo(() => makeStyles(colors), [colors]);
     const { locationId, locationName } = route.params;
     const [trainers, setTrainers] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -67,8 +70,8 @@ export default function ClientTrainersScreen({ route, navigation }) {
     );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c) => StyleSheet.create({
     center: { flex: 1, alignItems: "center", justifyContent: "center" },
     list: { padding: 16, gap: 10 },
-    muted: { color: "#6b7280", textAlign: "center", marginTop: 24 },
+    muted: { color: c.textMuted, textAlign: "center", marginTop: 24 },
 });

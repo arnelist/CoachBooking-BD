@@ -1,9 +1,13 @@
+import { useTheme } from "../context/ThemeContext";
+import { useMemo } from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
 import { signOut } from "firebase/auth";
 import { auth } from "../services/firebase";
 import { useAuth } from "../context/AuthContext";
 
 export default function TrainerStatusScreen() {
+    const { colors } = useTheme();
+    const styles = useMemo(() => makeStyles(colors), [colors]);
   const { trainer } = useAuth();
 
   let title;
@@ -34,10 +38,10 @@ export default function TrainerStatusScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c) => StyleSheet.create({
   container: { flex: 1, justifyContent: "center", padding: 24, gap: 16 },
-  title: { fontSize: 24, fontWeight: "700", textAlign: "center" },
-  message: { fontSize: 16, textAlign: "center", color: "#4b5563" },
-  button: { backgroundColor: "#111827", padding: 14, borderRadius: 8, alignItems: "center" },
-  buttonText: { color: "#fff", fontWeight: "600", fontSize: 16 },
+  title: { color: c.text, fontSize: 24, fontWeight: "700", textAlign: "center" },
+  message: { fontSize: 16, textAlign: "center", color: c.textSecondary },
+  button: { backgroundColor: c.primary, padding: 14, borderRadius: 8, alignItems: "center" },
+  buttonText: { color: c.onPrimary, fontWeight: "600", fontSize: 16 },
 });

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useTheme } from "../context/ThemeContext";
+import { useState, useMemo } from "react";
 import { View, Text, Pressable, ActivityIndicator, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
@@ -12,6 +13,8 @@ export default function Select({
   loading = false,
   emptyText = "No options available",
 }) {
+    const { colors } = useTheme();
+    const styles = useMemo(() => makeStyles(colors), [colors]);
   const [open, setOpen] = useState(false);
   const selected = options.find((o) => o.value === value);
 
@@ -45,7 +48,7 @@ export default function Select({
             )}
           </View>
         )}
-        <Ionicons name={open ? "chevron-up" : "chevron-down"} size={20} color="#6b7280" />
+        <Ionicons name={open ? "chevron-up" : "chevron-down"} size={20} color={colors.textMuted} />
       </Pressable>
 
       {open && (
@@ -73,7 +76,7 @@ export default function Select({
                       <Text style={styles.description}>{option.description}</Text>
                     )}
                   </View>
-                  {isSelected && <Ionicons name="checkmark" size={20} color="#111827" />}
+                  {isSelected && <Ionicons name="checkmark" size={20} color={colors.text} />}
                 </Pressable>
               );
             })
@@ -84,28 +87,29 @@ export default function Select({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c) => StyleSheet.create({
   wrapper: { gap: 6 },
-  label: { fontWeight: "600" },
+  label: { color: c.text, fontWeight: "600" },
   field: {
+    color: c.text,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     borderWidth: 1,
-    borderColor: "#ccc",
+    borderColor: c.borderStrong,
     borderRadius: 8,
     padding: 12,
     minHeight: 50,
   },
-  fieldOpen: { borderColor: "#111827" },
+  fieldOpen: { borderColor: c.primary },
   text: { flex: 1, gap: 2 },
-  value: { fontSize: 16, color: "#111827" },
-  valueSelected: { fontWeight: "600" },
-  placeholder: { fontSize: 16, color: "#9ca3af" },
-  description: { fontSize: 13, color: "#6b7280" },
-  list: { borderWidth: 1, borderColor: "#ccc", borderRadius: 8, overflow: "hidden" },
+  value: { fontSize: 16, color: c.text },
+  valueSelected: { color: c.text, fontWeight: "600" },
+  placeholder: { fontSize: 16, color: c.textFaint },
+  description: { fontSize: 13, color: c.textMuted },
+  list: { borderWidth: 1, borderColor: c.borderStrong, borderRadius: 8, overflow: "hidden" },
   option: { flexDirection: "row", alignItems: "center", gap: 12, padding: 12 },
-  optionBorder: { borderTopWidth: 1, borderTopColor: "#eee" },
-  optionSelected: { backgroundColor: "#f3f4f6" },
-  empty: { padding: 12, color: "#6b7280" },
+  optionBorder: { borderTopWidth: 1, borderTopColor: c.border },
+  optionSelected: { backgroundColor: c.surfaceAlt },
+  empty: { padding: 12, color: c.textMuted },
 });

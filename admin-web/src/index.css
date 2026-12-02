@@ -1,14 +1,65 @@
 :root {
   --bg: #f5f6f8;
   --surface: #ffffff;
+  --surface-alt: #fafafa;
+  --surface-hover: #f9fafb;
   --border: #e5e7eb;
+  --border-strong: #d1d5db;
   --text: #111827;
   --muted: #6b7280;
   --primary: #111827;
+  --on-primary: #ffffff;
   --danger: #dc2626;
+  --on-danger: #ffffff;
+  --sidebar-bg: #111827;
+  --count-bg: rgba(0, 0, 0, 0.08);
+  --count-active-bg: rgba(255, 255, 255, 0.2);
+  --success: #166534;
+  --note-bg: #fef2f2;
+  --note-text: #991b1b;
+  --badge-pending-bg: #fef3c7;
+  --badge-pending-text: #92400e;
+  --badge-approved-bg: #dcfce7;
+  --badge-approved-text: #166534;
+  --badge-rejected-bg: #fee2e2;
+  --badge-rejected-text: #991b1b;
+  --badge-inactive-bg: #f3f4f6;
+  --badge-inactive-text: #4b5563;
+  color-scheme: light;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: var(--text);
   background: var(--bg);
+}
+
+/* Dark theme: theme.js sets data-theme on <html> (system, light or dark choice) */
+:root[data-theme="dark"] {
+  --bg: #0f1115;
+  --surface: #1a1d23;
+  --surface-alt: #20242b;
+  --surface-hover: #242830;
+  --border: #2d333b;
+  --border-strong: #3b424c;
+  --text: #f3f4f6;
+  --muted: #9ca3af;
+  --primary: #f3f4f6;
+  --on-primary: #111827;
+  --danger: #f87171;
+  --on-danger: #111827;
+  --sidebar-bg: #14171c;
+  --count-bg: rgba(255, 255, 255, 0.12);
+  --count-active-bg: rgba(0, 0, 0, 0.15);
+  --success: #86efac;
+  --note-bg: #3b1d1d;
+  --note-text: #fecaca;
+  --badge-pending-bg: #78350f;
+  --badge-pending-text: #fde68a;
+  --badge-approved-bg: #14532d;
+  --badge-approved-text: #bbf7d0;
+  --badge-rejected-bg: #7f1d1d;
+  --badge-rejected-text: #fecaca;
+  --badge-inactive-bg: #374151;
+  --badge-inactive-text: #d1d5db;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -18,7 +69,7 @@ h1 { font-size: 24px; margin: 0 0 20px; }
 /* Layout */
 .layout { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
 .sidebar {
-  background: var(--primary);
+  background: var(--sidebar-bg);
   color: #fff;
   padding: 24px 16px;
   display: flex;
@@ -55,7 +106,7 @@ h1 { font-size: 24px; margin: 0 0 20px; }
   border-bottom: 1px solid var(--border);
   vertical-align: top;
 }
-.table th { font-size: 13px; color: var(--muted); font-weight: 600; background: #fafafa; }
+.table th { font-size: 13px; color: var(--muted); font-weight: 600; background: var(--surface-alt); }
 
 /* Forms */
 .form { display: flex; flex-direction: column; gap: 12px; }
@@ -66,8 +117,10 @@ input, select, textarea {
   font: inherit;
   font-weight: 400;
   padding: 10px 12px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
 }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); outline-offset: -1px; }
 .login-card { width: 360px; }
@@ -80,21 +133,21 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); o
   border-radius: 6px;
   border: 1px solid var(--primary);
   background: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
   cursor: pointer;
 }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.btn-secondary { background: #fff; color: var(--primary); }
-.btn-danger { background: var(--danger); border-color: var(--danger); }
+.btn-secondary { background: var(--surface); color: var(--text); border-color: var(--border-strong); }
+.btn-danger { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
 .btn-small { padding: 5px 10px; font-size: 13px; }
 .actions { display: flex; gap: 8px; }
 
 /* State badges */
 .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
-.badge-pending { background: #fef3c7; color: #92400e; }
-.badge-approved { background: #dcfce7; color: #166534; }
-.badge-rejected { background: #fee2e2; color: #991b1b; }
-.badge-inactive { background: #f3f4f6; color: #4b5563; }
+.badge-pending { background: var(--badge-pending-bg); color: var(--badge-pending-text); }
+.badge-approved { background: var(--badge-approved-bg); color: var(--badge-approved-text); }
+.badge-rejected { background: var(--badge-rejected-bg); color: var(--badge-rejected-text); }
+.badge-inactive { background: var(--badge-inactive-bg); color: var(--badge-inactive-text); }
 
 /* Texts */
 .error { color: var(--danger); font-size: 14px; margin: 0; }
@@ -109,8 +162,8 @@ h2 { font-size: 18px; margin: 0; }
 /* Trainers */
 textarea { resize: vertical; }
 .small { font-size: 13px; }
-.success { color: #166534; font-size: 14px; margin: 0; }
-.note { background: #fef2f2; color: #991b1b; border-radius: 6px; padding: 10px 12px; margin: 0; font-size: 14px; }
+.success { color: var(--success); font-size: 14px; margin: 0; }
+.note { background: var(--note-bg); color: var(--note-text); border-radius: 6px; padding: 10px 12px; margin: 0; font-size: 14px; }
 
 .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 .filter {
@@ -127,10 +180,10 @@ textarea { resize: vertical; }
   color: var(--text);
   cursor: pointer;
 }
-.filter.active { background: var(--primary); border-color: var(--primary); color: #fff; }
-.count { font-size: 12px; padding: 0 7px; border-radius: 999px; background: rgba(0, 0, 0, 0.08); }
-.filter.active .count { background: rgba(255, 255, 255, 0.2); }
-.table tr.selected td { background: #f9fafb; }
+.filter.active { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.count { font-size: 12px; padding: 0 7px; border-radius: 999px; background: var(--count-bg); }
+.filter.active .count { background: var(--count-active-bg); }
+.table tr.selected td { background: var(--surface-hover); }
 
 .details { display: flex; flex-direction: column; gap: 16px; }
 .details h3 { font-size: 15px; margin: 0; }
@@ -143,3 +196,6 @@ textarea { resize: vertical; }
 .details-form { border-top: 1px solid var(--border); padding-top: 16px; }
 .danger-zone { border-top: 1px solid var(--border); padding-top: 16px; display: flex; flex-direction: column; gap: 8px; }
 .danger-zone p { margin: 0; font-size: 14px; }
+
+/* Theme choice in the sidebar */
+.theme-select { font-size: 13px; padding: 6px 8px; background: var(--surface); color: var(--text); }

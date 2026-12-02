@@ -1,3 +1,5 @@
+import { useTheme } from "../context/ThemeContext";
+import { useMemo } from "react";
 import { View, Text, Pressable, FlatList, ActivityIndicator, StyleSheet } from "react-native";
 import { useAuth } from "../context/AuthContext";
 import { useConversations } from "../hooks/useConversations";
@@ -7,6 +9,8 @@ import { formatMessageTime } from "../utils/dates";
 
 //Same screen for clients and trainers, the other person is picked by the user's role
 export default function ConversationsScreen({ navigation }) {
+    const { colors } = useTheme();
+    const styles = useMemo(() => makeStyles(colors), [colors]);
     const { user, profile } = useAuth();
     const { conversations, loading, error } = useConversations(user.uid, profile.role);
     const { unreadField, otherName } = roleFields(profile.role);
@@ -64,35 +68,35 @@ export default function ConversationsScreen({ navigation }) {
     );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c) => StyleSheet.create({
     center: { flex: 1, alignItems: "center", justifyContent: "center" },
     list: { padding: 16, gap: 10 },
-    muted: { color: "#6b7280", textAlign: "center", marginTop: 24 },
+    muted: { color: c.textMuted, textAlign: "center", marginTop: 24 },
     card: {
         flexDirection: "row",
         alignItems: "center",
         gap: 12,
-        backgroundColor: "#fff",
+        backgroundColor: c.surface,
         borderRadius: 10,
         borderWidth: 1,
-        borderColor: "#e5e7eb",
+        borderColor: c.border,
         padding: 16,
     },
     pressed: { opacity: 0.6 },
     text: { flex: 1, gap: 2 },
-    name: { fontSize: 16, fontWeight: "700", color: "#111827" },
-    session: { fontSize: 13, color: "#9ca3af" },
-    preview: { color: "#6b7280" },
-    previewUnread: { color: "#111827", fontWeight: "600" },
+    name: { fontSize: 16, fontWeight: "700", color: c.text },
+    session: { fontSize: 13, color: c.textFaint },
+    preview: { color: c.textMuted },
+    previewUnread: { color: c.text, fontWeight: "600" },
     meta: { alignItems: "flex-end", gap: 6 },
-    time: { fontSize: 12, color: "#9ca3af" },
+    time: { fontSize: 12, color: c.textFaint },
     badge: {
         minWidth: 20,
         paddingHorizontal: 6,
         paddingVertical: 2,
         borderRadius: 999,
-        backgroundColor: "#111827",
+        backgroundColor: c.primary,
         alignItems: "center",
     },
-    badgeText: { color: "#fff", fontSize: 12, fontWeight: "700" },
+    badgeText: { color: c.onPrimary, fontSize: 12, fontWeight: "700" },
 });
