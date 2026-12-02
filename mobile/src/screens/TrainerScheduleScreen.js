@@ -110,13 +110,7 @@ export default function TrainerScheduleScreen() {
         }
         setSaving(true);
         try {
-            await createTimeslot({
-                trainerId: user.uid,
-                locationId: trainer.locationId,
-                date: selectedDay,
-                startTime,
-                endTime,
-            });
+            await createTimeslot({ date: selectedDay, startTime, duration });
             setStartTime(null);
         } catch (e) {
             setError(authErrorMessage(e));

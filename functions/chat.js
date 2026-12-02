@@ -2,12 +2,13 @@ const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { FieldValue } = require("firebase-admin/firestore");
 const { getStorage } = require("firebase-admin/storage");
 const { db, PREVIEW_LENGTH, MAX_MESSAGE_LENGTH, MESSAGE_ID_PATTERN } = require("./lib/config");
-const { isChatOpen } = require("./lib/helpers");
+const { isChatOpen, requireVerifiedEmail } = require("./lib/helpers");
 
 //Chat of one reservation, between its client and trainer. The conversation ID is the reservation ID
 //A new conversation needs an active paid reservation. An existing one stays readable (history)
 exports.openConversation = onCall(async (request) => {
     if (!request.auth) throw new HttpsError("unauthenticated", "Please log in again.");
+    requireVerifiedEmail(request);    
     const uid = request.auth.uid;
 
     const reservationId = request.data?.reservationId;
@@ -58,6 +59,7 @@ exports.openConversation = onCall(async (request) => {
 //Also updates the preview and the other person's unread counter in the same transaction
 exports.sendMessage = onCall(async (request) => {
     if (!request.auth) throw new HttpsError("unauthenticated", "Please log in again.");
+    requireVerifiedEmail(request);    
     const uid = request.auth.uid;
 
     const { conversationId, messageId } = request.data ?? {};

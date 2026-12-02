@@ -1,28 +1,12 @@
-import {
-    Timestamp,
-    addDoc,
-    collection,
-    deleteDoc,
-    doc,
-    serverTimestamp,
-} from "firebase/firestore";
-import { db } from "./firebase";
-import { toDate } from "../utils/dates";
+import { deleteDoc, doc } from "firebase/firestore";
+import { httpsCallable } from "firebase/functions";
+import { db, functions } from "./firebase";
 
-export function createTimeslot({ trainerId, locationId, date, startTime, endTime }) {
-    return addDoc(collection(db, "timeslots"), {
-        trainerId,
-        locationId,
-        date,
-        startTime,
-        endTime,
-        startAt: Timestamp.fromDate(toDate(date, startTime)),
-        endAt: Timestamp.fromDate(toDate(date, endTime)),
-        status: "free",
-        reservationId: null,
-        holdExpiresAt: null,
-        createdAt: serverTimestamp(),
-    });
+const createTimeslotFn = httpsCallable(functions, "createTimeslot");
+
+//The server calculates the times and the location from the trainer's profile
+export function createTimeslot({ date, startTime, duration }) {
+    return createTimeslotFn({ date, startTime, duration });
 }
 
 export function deleteTimeslot(id) {

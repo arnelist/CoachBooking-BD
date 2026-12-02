@@ -17,5 +17,5 @@ export function authErrorMessage(error) {
     if (error?.code?.startsWith("functions/") && error.code !== "functions/internal") {
         return withoutStatus(error.message);
     }
-    return "Something went wrong. Check your internet connection and try again.";
+    return "Something went wrong. Check your Internet connection and try again.";
 }

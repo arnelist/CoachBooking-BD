@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View, Text, TextInput, Pressable, ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet, ScrollView } from 'react-native';
 import { usePreventRemove } from "@react-navigation/native";
-import { createUserWithEmailAndPassword, deleteUser } from 'firebase/auth';
+import { createUserWithEmailAndPassword, deleteUser, sendEmailVerification, updateProfile } from 'firebase/auth';
 import { collection, doc, getDocs, query, where, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { auth, db } from '../services/firebase';
 import { authErrorMessage } from '../utils/authErrors';
@@ -115,6 +115,9 @@ export default function TrainerRegisterScreen({ navigation }) {
 
     try {
       cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+      await updateProfile(cred.user, {
+        displayName: `${formatName(firstName)}`,
+      });
       const uid = cred.user.uid;
 
       if (cv) {
@@ -157,6 +160,7 @@ export default function TrainerRegisterScreen({ navigation }) {
         updatedAt: now,
       });
       await batch.commit();
+      sendEmailVerification(cred.user).catch(() => {});
     } catch (e) {
         if (cvPath) await deleteFile(cvPath).catch(() => {});
         if (cred) await deleteUser(cred.user).catch(() => {});

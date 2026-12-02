@@ -1,7 +1,9 @@
 import { createContext, useState, useEffect, useContext } from 'react';
-import { onAuthStateChanged } from 'firebase/auth';
+import { onAuthStateChanged, updateProfile } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { auth, db } from '../services/firebase';
+import {httpsCallable} from "firebase/functions"
+import { functions } from '../services/firebase';
 
 const AuthContext = createContext(null);
 
@@ -10,9 +12,29 @@ export function AuthProvider({ children }) {
     const [user, setUser] = useState(undefined);
     const [profile, setProfile] = useState(undefined);
     const [trainer, setTrainer] = useState(undefined);
+    const [emailVerified, setEmailVerified] = useState(false);
 
-    //is logged in
-    useEffect(() => onAuthStateChanged(auth, setUser), []);
+    useEffect(
+        () => 
+            onAuthStateChanged(auth, (u) => {
+                setUser(u);
+                setEmailVerified(!!u?.emailVerified);
+            }),
+        []
+    );
+
+    //Accounts created before displayName was set: fill it, so emails can greet the user by name
+    useEffect(() => {
+        if (!user || !profile || user.displayName) return;
+        updateProfile(user, { displayName: `${profile.firstName} ${profile.lastName}` }).catch(() => {});
+    }, [user, profile]);
+
+    //After user opened link in email: reload user and refresh token (server reads email_verified)
+    async function refreshEmailVerified() {
+        await auth.currentUser.reload();
+        await auth.currentUser.getIdToken(true);
+        setEmailVerified(auth.currentUser.emailVerified);
+    }
 
     //profile and role
     useEffect(() => {
@@ -43,6 +65,18 @@ export function AuthProvider({ children }) {
         };
     }, [user]);
 
+    //Make sure the login token carries the role (also for accounts created before custom claims)
+    useEffect(() => {
+        if (!user || !profile?.role) return;
+        user.getIdTokenResult()
+            .then(async (token) => {
+                if (token.claims.role === profile.role) return;
+                await httpsCallable(functions, "syncRole")();
+                await user.getIdToken(true);
+            })
+            .catch((e) => console.warn("Role sync failed:", e.code));
+    }, [user, profile?.role]);
+
     //trainer state
     const isTrainer = profile?.role === "trainer";
 
@@ -63,7 +97,7 @@ export function AuthProvider({ children }) {
     }, [user, isTrainer]);
 
     return (
-        <AuthContext.Provider value={{ user, profile, trainer }}>
+        <AuthContext.Provider value={{ user, profile, trainer, emailVerified, refreshEmailVerified }}>
             {children}
         </AuthContext.Provider>
     );

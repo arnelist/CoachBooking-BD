@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
-import { auth, db } from "../firebase";
+import { auth, db, functions } from "../firebase";
+import { httpsCallable } from "firebase/functions";
 
 const AuthContext = createContext(null);
 
@@ -19,6 +20,10 @@ export function AuthProvider({ children }) {
             try {
                 const snap = await getDoc(doc(db, "users", user.uid));
                 if (snap.exists() && snap.data().role === "admin") {
+                    if ((await user.getIdTokenResult()).claims.role !== "admin") {
+                        await httpsCallable(functions, "syncRole")();
+                        await user.getIdToken(true);
+                    }
                     setAuthError("");
                     setAdmin({ uid: user.uid, ...snap.data() });
                 } else {

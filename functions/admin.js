@@ -3,9 +3,9 @@ const { FieldValue } = require("firebase-admin/firestore");
 const { getAuth } = require("firebase-admin/auth");
 const { getStorage } = require("firebase-admin/storage");
 const { db, STRIPE_SECRET_KEY, DELETED_TRAINER_NAME } = require("./lib/config");
-const { deleteDocs } = require("./lib/helpers");
 const { refundReservation } = require("./lib/payments");
 const { releaseHold, cancelConfirmedReservation } = require("./lib/holds");
+const { deleteDocs, requireRole } = require("./lib/helpers");
 
 const TRAINER_REMOVED_REASON = "The trainer is no longer available.";
 
@@ -14,11 +14,7 @@ const TRAINER_REMOVED_REASON = "The trainer is no longer available.";
 exports.deleteTrainer = onCall(
     { secrets: [STRIPE_SECRET_KEY], timeoutSeconds: 300 },
     async (request) => {
-        if (!request.auth) throw new HttpsError("unauthenticated", "Please log in again.");
-        const caller = (await db.doc(`users/${request.auth.uid}`).get()).data();
-        if (caller?.role !== "admin") {
-            throw new HttpsError("permission-denied", "Only administrators can delete trainers.");
-        }
+        requireRole(request, "admin", "Only administrators can delete trainers.");
 
         const trainerId = request.data?.trainerId;
         if (typeof trainerId !== "string" || trainerId === "") {

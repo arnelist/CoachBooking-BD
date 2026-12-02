@@ -6,7 +6,7 @@ service firebase.storage {
     match /trainers/{uid}/cv.pdf {
       allow read: if request.auth != null
         && (request.auth.uid == uid 
-        || firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == "admin");
+        || request.auth.token.role == "admin");
       allow create, update: if request.auth != null
         && request.auth.uid == uid
         && request.resource.size < 5 * 1024 * 1024

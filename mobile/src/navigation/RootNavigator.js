@@ -9,14 +9,17 @@ import TrainerRegisterScreen from '../screens/TrainerRegisterScreen';
 import ClientTabs from './ClientTabs';
 import TrainerStatusScreen from '../screens/TrainerStatusScreen';
 import UnsupportedRoleScreen from '../screens/UnsupportedRoleScreen';
+import VerifyEmailScreen from '../screens/VerifyEmailScreen';
+import ForgotPasswordScreen from '../screens/ForgotPasswordScreen';
 import TrainerTabs from './TrainerTabs';
 
 const Stack = createNativeStackNavigator();
 
 //Sets which screen to show based on auth state and role
-function getMode({ user, profile, trainer}) {
+function getMode({ user, profile, trainer, emailVerified }) {
     if (user === undefined) return "loading";
     if (user === null) return "auth";
+    if (!emailVerified) return "verifyEmail";
     if (!profile) return "loading"; //loading or profile being created
     if (profile.role === "client") return "client";
     if (profile.role === "trainer") {
@@ -42,7 +45,12 @@ export default function RootNavigator() {
                         <Stack.Screen name="Login" component={LoginScreen} />
                         <Stack.Screen name="Register" component={RegisterScreen} />
                         <Stack.Screen name="TrainerRegister" component={TrainerRegisterScreen} />
+                        <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} />
                     </Stack.Group>
+                )}
+
+                {mode === "verifyEmail" && (
+                    <Stack.Screen name="VerifyEmail" component={VerifyEmailScreen} />   
                 )}
 
                 {mode === "client" && (

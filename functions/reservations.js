@@ -1,13 +1,13 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { FieldValue, Timestamp } = require("firebase-admin/firestore");
 const { db, STRIPE_SECRET_KEY, HOLD_MINUTES, CURRENCY, CANCEL_HOURS } = require("./lib/config");
-const { stripe } = require("./lib/helpers");
+const { stripe, requireRole, requireVerifiedEmail } = require("./lib/helpers");
 const { releaseHold, cancelConfirmedReservation } = require("./lib/holds");
 
 //Once reservation starts, timeslot is blocked for others
 exports.createReservation = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (request) => {
-    if (!request.auth) throw new HttpsError("unauthenticated", "Please log in again.");
-    const uid = request.auth.uid;
+    const uid = requireRole(request, "client", "Only clients can book trainings.");
+    requireVerifiedEmail(request);
 
     const timeslotId = request.data?.timeslotId;
     if (typeof timeslotId !== "string" || timeslotId === "") {
@@ -15,10 +15,6 @@ exports.createReservation = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (requ
     }
 
     const user = (await db.doc(`users/${uid}`).get()).data();
-    if (user?.role !== "client") {
-        throw new HttpsError("permission-denied", "Only clients can book trainings.");
-    }
-
     const slotRef = db.doc(`timeslots/${timeslotId}`);
     const reservationRef = db.collection("reservations").doc();
 
@@ -46,6 +42,17 @@ exports.createReservation = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (requ
         if (!location || !location.active) {
             throw new HttpsError("failed-precondition", "This location is not available.");
         }
+
+        //The client can't have two paid sessions at the same time. Unpaid holds are replaced, so they don't count
+        const sameDay = await tx.get(
+            db.collection("reservations").where("clientId", "==", uid).where("date", "==", slot.date)
+        );
+        const clash = sameDay.docs.some((d) => {
+            const r = d.data();
+            return ["confirmed", "checkedIn"].includes(r.status)
+                && slot.startAt.toMillis() < r.endAt.toMillis() && r.startAt.toMillis() < slot.endAt.toMillis();
+        });
+        if (clash) throw new HttpsError("failed-precondition", "You already have a session at this time.");
 
         const holdExpiresAt = Timestamp.fromMillis(now + HOLD_MINUTES * 60 * 1000);
 
@@ -208,6 +215,9 @@ exports.rescheduleReservation = onCall(async (request) => {
         const oldLength = reservation.endAt.toMillis() - reservation.startAt.toMillis();
         if (newSlot.endAt.toMillis() - newSlot.startAt.toMillis() !== oldLength) {
             throw new HttpsError("failed-precondition", "Choose a time of the same length.");
+        }
+        if (newSlot.locationId !== reservation.locationId) {
+            throw new HttpsError("failed-precondition", "Choose a time at the same location.");
         }
 
         const oldSlotRef = db.doc(`timeslots/${reservation.timeslotId}`);

@@ -8,4 +8,6 @@ module.exports = {
     ...require("./checkin"),
     ...require("./chat"),
     ...require("./admin"),
+    ...require("./auth"),
+    ...require("./timeslots"),
 };

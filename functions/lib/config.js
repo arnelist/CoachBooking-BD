@@ -23,6 +23,14 @@ const PREVIEW_LENGTH = 100;
 const MAX_MESSAGE_LENGTH = 1000;
 const MESSAGE_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 const DELETED_TRAINER_NAME = "Deleted trainer";
+const ROLES = ["client", "trainer", "admin"];
+
+//Timeslot rules (the same limits as in the trainer's schedule screen)
+const SLOT_DURATIONS = [30, 45, 60, 90, 120];
+const SLOT_STEP_MINUTES = 30;
+const SLOT_FIRST_START = 6 * 60;
+const SLOT_LAST_START = 23 * 60;
+const BOOKING_DAYS_AHEAD = 7;
 
 module.exports = {
     db,
@@ -38,4 +46,10 @@ module.exports = {
     MAX_MESSAGE_LENGTH,
     MESSAGE_ID_PATTERN,
     DELETED_TRAINER_NAME,
+    ROLES,
+    SLOT_DURATIONS,
+    SLOT_STEP_MINUTES,
+    SLOT_FIRST_START,
+    SLOT_LAST_START,
+    BOOKING_DAYS_AHEAD,
 };

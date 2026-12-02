@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Text, TextInput, Pressable, ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet, ScrollView } from 'react-native';
-import { createUserWithEmailAndPassword, deleteUser } from 'firebase/auth';
+import { createUserWithEmailAndPassword, deleteUser, sendEmailVerification, updateProfile } from 'firebase/auth';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../services/firebase';
 import { authErrorMessage } from '../utils/authErrors';
@@ -43,6 +43,10 @@ export default function RegisterScreen({ navigation }) {
                 createdAt: serverTimestamp(),
                 updatedAt: serverTimestamp(),
             });
+            await updateProfile(cred.user, {
+                displayName: `${formatName(firstName)}`,
+            });
+            sendEmailVerification(cred.user).catch(() => {});
         } catch (e) {
             //if acc created but failed to write to db, delete the account to avoid role-less acc
             if (cred) await deleteUser(cred.user).catch(() => {});
@@ -124,11 +128,11 @@ export default function RegisterScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flexGrow: 1, justifyContent: "center", padding: 24, gap: 12 },
-  title: { fontSize: 26, fontWeight: "700", textAlign: "center" },
-  input: { borderWidth: 1, borderColor: "#ccc", borderRadius: 8, padding: 12, fontSize: 16 },
-  error: { color: "#dc2626" },
-  button: { padding: 14, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: "#111827" },
-  buttonText: { color: "#fff", fontWeight: "600", fontSize: 16 },
-  link: { textAlign: "center", color: "#2563eb", marginTop: 8 },
+    container: { flexGrow: 1, justifyContent: "center", padding: 24, gap: 12 },
+    title: { fontSize: 26, fontWeight: "700", textAlign: "center" },
+    input: { borderWidth: 1, borderColor: "#ccc", borderRadius: 8, padding: 12, fontSize: 16 },
+    error: { color: "#dc2626" },
+    button: { padding: 14, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: "#111827" },
+    buttonText: { color: "#fff", fontWeight: "600", fontSize: 16 },
+    link: { textAlign: "center", color: "#2563eb", marginTop: 8 },
 });

@@ -59,6 +59,10 @@ export default function LoginScreen({ navigation }) {
                 {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Log In</Text>}
             </Pressable>
 
+            <Pressable onPress={() => navigation.navigate('ForgotPassword')}>
+                <Text style={styles.link}>Forgot password?</Text>
+            </Pressable>
+
             <Pressable onPress={() => navigation.navigate('Register')}>
                 <Text style={styles.link}>Don't have an account? Sign Up</Text>
             </Pressable>

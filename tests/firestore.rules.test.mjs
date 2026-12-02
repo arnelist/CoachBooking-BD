@@ -21,6 +21,11 @@ const env = await initializeTestEnvironment({
 const HOUR = 3600 * 1000;
 const ts = (ms) => Timestamp.fromMillis(ms);
 const now = Date.now();
+const ROLE = { admin: "admin", clientA: "client", clientB: "client", trainerT: "trainer", trainerU: "trainer", pendingP: "trainer", trainerX: "trainer", trainerUnverified: "trainer" };
+const UNVERIFIED = new Set(["trainerUnverified"]);
+const as = (uid) => env.authenticatedContext(uid, {
+    email: `${uid}@t.lt`, role: ROLE[uid], email_verified: !UNVERIFIED.has(uid),
+}).firestore();
 
 //Same starting data before every case, written with rules disabled
 async function seed() {
@@ -35,6 +40,9 @@ async function seed() {
             trainerU: { role: "trainer", email: "u@t.lt", firstName: "T", lastName: "U" },
             pendingP: { role: "trainer", email: "p@t.lt", firstName: "P", lastName: "P" },
             trainerX: { role: "trainer", email: "trainerX@t.lt", firstName: "T", lastName: "X" },
+            adminNoClaim: { role: "admin", email: "adminNoClaim@t.lt", firstName: "A", lastName: "N" },
+            trainerNoClaim: { role: "trainer", email: "trainerNoClaim@t.lt", firstName: "T", lastName: "N" },
+            trainerUnverified: { role: "trainer", email: "trainerUnverified@t.lt", firstName: "T", lastName: "O" },
         };
         for (const [id, user] of Object.entries(users)) await setDoc(doc(db, "users", id), user);
 
@@ -42,6 +50,8 @@ async function seed() {
         await setDoc(doc(db, "trainers", "trainerU"), { status: "approved", active: true, locationId: "L1", priceCents: 3000 });
         await setDoc(doc(db, "trainers", "pendingP"), { status: "pending", active: true, locationId: "L1", priceCents: 3000 });
         await setDoc(doc(db, "trainers", "trainerT", "private", "profile"), { email: "t@t.lt", cvPath: "trainers/trainerT/cv.pdf", cvName: "cv.pdf" });
+        await setDoc(doc(db, "trainers", "trainerNoClaim"), { status: "approved", active: true, locationId: "L1", priceCents: 3000 });
+        await setDoc(doc(db, "trainers", "trainerUnverified"), { status: "approved", active: true, locationId: "L1", priceCents: 3000 });                
         await setDoc(doc(db, "locations", "L1"), { name: "Active", active: true });
         await setDoc(doc(db, "locations", "L2"), { name: "Hidden", active: false });
 
@@ -67,7 +77,6 @@ async function seed() {
     });
 }
 
-const as = (uid) => env.authenticatedContext(uid, { email: `${uid}@t.lt` }).firestore();
 const guest = () => env.unauthenticatedContext().firestore();
 
 //Valid new timeslot (tomorrow, 1 h), single fields can be overridden
@@ -112,20 +121,14 @@ const cases = [
     ["Trainer reads assigned reservation", "allow", (db) => getDoc(doc(db, "reservations", "R1")), "trainerT"],
     ["Trainer reads another trainer's reservation", "deny", (db) => getDoc(doc(db, "reservations", "R2")), "trainerT"],
     ["Trainer changes assigned reservation", "deny", (db) => updateDoc(doc(db, "reservations", "R1"), { status: "noShow" }), "trainerT"],
-    ["Trainer creates own valid timeslot", "allow", (db) => addDoc(collection(db, "timeslots"), newSlot("trainerT")), "trainerT"],
+    ["Trainer creates a timeslot directly (must use createTimeslot", "deny", (db) => addDoc(collection(db, "timeslots"), newSlot("trainerT")), "trainerT"],
     ["Trainer creates timeslot for another trainer", "deny", (db) => addDoc(collection(db, "timeslots"), newSlot("trainerU")), "trainerT"],
-    ["Trainer creates timeslot in the past", "deny", (db) => addDoc(collection(db, "timeslots"), newSlot("trainerT", { startAt: ts(now - 2 * HOUR), endAt: ts(now - HOUR) })), "trainerT"],
-    ["Trainer creates timeslot more than 7 days ahead", "deny", (db) => addDoc(collection(db, "timeslots"), newSlot("trainerT", { startAt: ts(now + 8 * 24 * HOUR), endAt: ts(now + 8 * 24 * HOUR + HOUR) })), "trainerT"],
-    ["Trainer creates timeslot ending before start", "deny", (db) => addDoc(collection(db, "timeslots"), newSlot("trainerT", { endAt: ts(now + 23 * HOUR) })), "trainerT"],
-    ["Trainer creates timeslot at another location", "deny", (db) => addDoc(collection(db, "timeslots"), newSlot("trainerT", { locationId: "L2" })), "trainerT"],
-    ["Trainer creates already booked timeslot", "deny", (db) => addDoc(collection(db, "timeslots"), newSlot("trainerT", { status: "booked" })), "trainerT"],
     ["Trainer deletes own free timeslot", "allow", (db) => deleteDoc(doc(db, "timeslots", "S1")), "trainerT"],
     ["Trainer deletes another trainer's timeslot", "deny", (db) => deleteDoc(doc(db, "timeslots", "S2")), "trainerT"],
     ["Trainer deletes own booked timeslot", "deny", (db) => deleteDoc(doc(db, "timeslots", "S3")), "trainerT"],
-    ["Trainer marks own timeslot as booked", "deny", (db) => updateDoc(doc(db, "timeslots", "S1"), { status: "booked" }), "trainerT"],
+    ["Trainer marks own timeslot as booked", "deny", (db) => updateDoc(doc(db, "timeslots", "S1"), { status: "booked" }), "trainerT"],   
     ["Trainer edits own trainer profile", "deny", (db) => updateDoc(doc(db, "trainers", "trainerT"), { priceCents: 1 }), "trainerT"],
     ["Trainer edits a location", "deny", (db) => updateDoc(doc(db, "locations", "L1"), { name: "Hacked" }), "trainerT"],
-    ["Pending trainer creates a timeslot", "deny", (db) => addDoc(collection(db, "timeslots"), newSlot("pendingP")), "pendingP"],
     ["Trainer registers as already approved", "deny", (db) => setDoc(doc(db, "trainers", "trainerX"), { status: "approved", active: true, priceCents: 3000 }), "trainerX"],
 
     //Trainer registration (rules for the trainers document and its private/profile document)
@@ -149,6 +152,8 @@ const cases = [
     ["Admin edits a location", "allow", (db) => updateDoc(doc(db, "locations", "L1"), { name: "Renamed" }), "admin"],
     ["Admin reads hidden location", "allow", (db) => getDoc(doc(db, "locations", "L2")), "admin"],
     ["Admin reads payments", "allow", (db) => getDoc(doc(db, "payments", "P1")), "admin"],
+    ["Admin without the role claim reads payments", "deny", (db) => getDoc(doc(db, "payments", "P1")), "adminNoClaim"],
+    ["Admin without the role claim edits a location", "deny", (db) => updateDoc(doc(db, "locations", "L1"), { name: "Hacked" }), "adminNoClaim"],
     ["Admin changes a reservation directly", "deny", (db) => updateDoc(doc(db, "reservations", "R1"), { status: "cancelled" }), "admin"],
     ["Admin changes a user's role", "deny", (db) => updateDoc(doc(db, "users", "clientA"), { role: "admin" }), "admin"],
 

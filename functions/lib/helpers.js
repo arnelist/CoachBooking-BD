@@ -1,6 +1,14 @@
 const Stripe = require("stripe");
 const crypto = require("crypto");
 const { db, STRIPE_SECRET_KEY, CHECKIN_SECRET, CHAT_OPEN_STATUSES } = require("./config");
+const { HttpsError } = require("firebase-functions/v2/https");
+
+//Login and role come from token, never from request. Returns UID
+function requireRole(request, role, message) {
+    if (!request.auth) throw new HttpsError("unauthenticated", "Please log in again.");
+    if (request.auth.token.role !== role) throw new HttpsError("permission-denied", message);
+    return request.auth.uid;
+}
 
 //Delete many documents, BulkWriter splits them into batches itself
 async function deleteDocs(docs) {
@@ -18,6 +26,17 @@ function todayInVilnius() {
     return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Vilnius" }).format(new Date());
 }
 
+//The moment when the clock in Vilnius shows this date and time (handles summer/winter time)
+function vilniusTime(date, time) {
+    const guess = new Date(`${date}T${time}:00Z`);
+    const offset = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Vilnius", timeZoneName: "longOffset" })
+        .formatToParts(guess)
+        .find((p) => p.type === "timeZoneName").value; //for example "GMT+02:00"
+    const match = offset.match(/GMT([+-])(\d{2}):(\d{2})/);
+    const minutes = match ? (match[1] === "+" ? 1 : -1) * (Number(match[2]) * 60 + Number(match[3])) : 0;
+    return new Date(guess.getTime() - minutes * 60 * 1000);
+}
+
 //QR-code signature: valid only for this reservation on training day
 function checkInSignature(reservationId, date) {
     return crypto
@@ -31,4 +50,11 @@ function isChatOpen(reservation) {
     return CHAT_OPEN_STATUSES.includes(reservation.status) && reservation.endAt.toMillis() > Date.now();
 }
 
-module.exports = { stripe, todayInVilnius, checkInSignature, deleteDocs, isChatOpen };
+//The token is issued by Firebase, so email_verified can't be faked by the app
+function requireVerifiedEmail(request) {
+    if (request.auth?.token.email_verified !== true) {
+        throw new HttpsError("failed-precondition", "Please verify your email address first.");
+    }
+}
+
+module.exports = { stripe, todayInVilnius, checkInSignature, deleteDocs, isChatOpen, requireRole, requireVerifiedEmail, vilniusTime };

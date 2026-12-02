@@ -4,8 +4,7 @@ service cloud.firestore {
 
     function signedIn() { return request.auth != null; }
     function isSelf(uid) { return signedIn() && request.auth.uid == uid; }
-    function isAdmin() { return signedIn()
-      && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "admin"; }
+    function isAdmin() { return signedIn() && request.auth.token.role == "admin"; }
 
     //user sees self, admin sees all
     match /users/{uid} {
@@ -54,23 +53,9 @@ service cloud.firestore {
 
     //timeslots: signed is users read, trainer creates and deletes own free ones
     match /timeslots/{id} {
-      function myTrainer() {
-        return get(/databases/$(database)/documents/trainers/$(request.auth.uid)).data;
-      }
 
       allow read: if signedIn();
-      allow create: if signedIn()
-        && request.resource.data.trainerId == request.auth.uid
-        && myTrainer().status == "approved"
-        && myTrainer().active == true
-        && request.resource.data.locationId == myTrainer().locationId
-        && request.resource.data.status == "free"
-        && request.resource.data.reservationId == null
-        && request.resource.data.startAt is timestamp
-        && request.resource.data.endAt is timestamp
-        && request.resource.data.startAt > request.time
-        && request.resource.data.endAt > request.resource.data.startAt
-        && request.resource.data.startAt < request.time + duration.value(7, "d");
+      allow create: if false;
       allow delete: if signedIn()
         && resource.data.trainerId == request.auth.uid
         && resource.data.status == "free";
