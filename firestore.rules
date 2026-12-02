@@ -45,10 +45,18 @@ service cloud.firestore {
       }
     }
 
-    //locations: all see active ones, admin can edit
+    //locations: all see active ones, admin can edit (with valid coordinates)
     match /locations/{id} {
+      function validCoordinates() {
+        let d = request.resource.data;
+        return d.latitude is number && d.latitude >= -90 && d.latitude <= 90
+          && d.longitude is number && d.longitude >= -180 && d.longitude <= 180
+          && d.radiusMeters is int && d.radiusMeters >= 50 && d.radiusMeters <= 1000;
+      }
+
       allow read: if resource.data.active == true || isAdmin();
-      allow write: if isAdmin();
+      allow create, update: if isAdmin() && validCoordinates();
+      allow delete: if isAdmin();
     }
 
     //timeslots: signed is users read, trainer creates and deletes own free ones

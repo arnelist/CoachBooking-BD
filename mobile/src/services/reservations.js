@@ -36,8 +36,8 @@ export async function getCheckInCode(reservationId) {
     return data.code;
 }
 
-export function checkIn(reservationId, code) {
-    return checkInFn({ reservationId, code });
+export function checkIn(reservationId, code, position) {
+    return checkInFn({ reservationId, code, position });
 }
 
 export function markAttendance(reservationId, attended) {

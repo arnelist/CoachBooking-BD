@@ -1,8 +1,8 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { FieldValue } = require("firebase-admin/firestore");
 const crypto = require("crypto");
-const { db, CHECKIN_SECRET } = require("./lib/config");
-const { todayInVilnius, checkInSignature } = require("./lib/helpers");
+const { db, CHECKIN_SECRET, MAX_GPS_ACCURACY_METERS } = require("./lib/config");
+const { todayInVilnius, checkInSignature, distanceMeters } = require("./lib/helpers");
 
 //Trainer shows QR code for today's confirmed reservation
 exports.getCheckInCode = onCall({ secrets: [CHECKIN_SECRET] }, async (request) => {
@@ -42,6 +42,17 @@ exports.checkIn = onCall({ secrets: [CHECKIN_SECRET] }, async (request) => {
         throw new HttpsError("invalid-argument", "This code is not for this reservation.");
     }
 
+    const position = request.data?.position;
+    if (!position 
+        || ![position.latitude, position.longitude, position.accuracy].every(Number.isFinite)
+        || Math.abs(position.latitude) > 90
+        || Math.abs(position.longitude) > 180) {
+        throw new HttpsError("invalid-argument", "Your location is missing.");
+    }
+    if (position.accuracy > MAX_GPS_ACCURACY_METERS) {
+        throw new HttpsError("failed-precondition", "Your GPS accuracy is too weak. Move to an open area and try again.");
+    }
+
     const reservationRef = db.doc(`reservations/${reservationId}`);
 
     await db.runTransaction(async (tx) => {
@@ -66,10 +77,21 @@ exports.checkIn = onCall({ secrets: [CHECKIN_SECRET] }, async (request) => {
             throw new HttpsError("failed-precondition", `This code is valid on ${reservation.date}.`);
         }
 
+        //The reads must come before write, so location is read here
+        const location = (await tx.get(db.doc(`locations/${reservation.locationId}`))).data();
+        if (!location || ![location.latitude, location.longitude, location.radiusMeters].every(Number.isFinite)) {
+            throw new HttpsError("failed-precondition", "This location has no coordinates yet. Ask the trainer to mark attendance.");
+        }
+        const distance = distanceMeters(position.latitude, position.longitude, location.latitude, location.longitude);
+        if (distance > location.radiusMeters) {
+            throw new HttpsError("failed-precondition", `You are about ${Math.round(distance)} m from the gym. Check-in only works at the location.`);
+        }
+
         tx.update(reservationRef, {
             status: "checkedIn",
             checkedInAt: FieldValue.serverTimestamp(),
             updatedAt: FieldValue.serverTimestamp(),
+            checkInDistanceMeters: Math.round(distance),
         });
     });
     return { ok: true };

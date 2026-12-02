@@ -21,6 +21,7 @@ const env = await initializeTestEnvironment({
 const HOUR = 3600 * 1000;
 const ts = (ms) => Timestamp.fromMillis(ms);
 const now = Date.now();
+const GEO_LOCATION = { name: "New", active: true, latitude: 54.6872, longitude: 25.2797, radiusMeters: 150 };
 const ROLE = { admin: "admin", clientA: "client", clientB: "client", trainerT: "trainer", trainerU: "trainer", pendingP: "trainer", trainerX: "trainer", trainerUnverified: "trainer" };
 const UNVERIFIED = new Set(["trainerUnverified"]);
 const as = (uid) => env.authenticatedContext(uid, {
@@ -52,8 +53,8 @@ async function seed() {
         await setDoc(doc(db, "trainers", "trainerT", "private", "profile"), { email: "t@t.lt", cvPath: "trainers/trainerT/cv.pdf", cvName: "cv.pdf" });
         await setDoc(doc(db, "trainers", "trainerNoClaim"), { status: "approved", active: true, locationId: "L1", hourlyRateCents: 3000 });
         await setDoc(doc(db, "trainers", "trainerUnverified"), { status: "approved", active: true, locationId: "L1", hourlyRateCents: 3000 });                
-        await setDoc(doc(db, "locations", "L1"), { name: "Active", active: true });
-        await setDoc(doc(db, "locations", "L2"), { name: "Hidden", active: false });
+        await setDoc(doc(db, "locations", "L1"), { name: "Active", active: true, latitude: 54.6872, longitude: 25.2797, radiusMeters: 150 });
+        await setDoc(doc(db, "locations", "L2"), { name: "Hidden", active: false, latitude: 54.7, longitude: 25.3, radiusMeters: 150 });
 
         const slot = (trainerId, status) => ({
             trainerId, locationId: "L1", status, reservationId: null,
@@ -148,8 +149,16 @@ const cases = [
 
     //Admin
     ["Admin approves a pending trainer", "allow", (db) => updateDoc(doc(db, "trainers", "pendingP"), { status: "approved" }), "admin"],
-    ["Admin creates a location", "allow", (db) => setDoc(doc(db, "locations", "L3"), { name: "New", active: true }), "admin"],
+    ["Admin creates a location with coordinates", "allow", (db) => setDoc(doc(db, "locations", "L3"), GEO_LOCATION), "admin"],
+    ["Admin creates a location without coordinates", "deny", (db) => setDoc(doc(db, "locations", "L3"), { name: "New", active: true }), "admin"],
+    ["Admin creates a location with latitude above 90", "deny", (db) => setDoc(doc(db, "locations", "L3"), { ...GEO_LOCATION, latitude: 91 }), "admin"],
+    ["Admin creates a location with longitude below -180", "deny", (db) => setDoc(doc(db, "locations", "L3"), { ...GEO_LOCATION, longitude: -181 }), "admin"],
+    ["Admin creates a location with radius below 50 m", "deny", (db) => setDoc(doc(db, "locations", "L3"), { ...GEO_LOCATION, radiusMeters: 49 }), "admin"],
+    ["Admin creates a location with radius above 1000 m", "deny", (db) => setDoc(doc(db, "locations", "L3"), { ...GEO_LOCATION, radiusMeters: 1001 }), "admin"],
+    ["Admin creates a location with a decimal radius", "deny", (db) => setDoc(doc(db, "locations", "L3"), { ...GEO_LOCATION, radiusMeters: 150.5 }), "admin"],
     ["Admin edits a location", "allow", (db) => updateDoc(doc(db, "locations", "L1"), { name: "Renamed" }), "admin"],
+    ["Admin hides a location that has coordinates", "allow", (db) => updateDoc(doc(db, "locations", "L1"), { active: false }), "admin"],
+    ["Admin moves a location to an invalid latitude", "deny", (db) => updateDoc(doc(db, "locations", "L1"), { latitude: 200 }), "admin"],
     ["Admin reads hidden location", "allow", (db) => getDoc(doc(db, "locations", "L2")), "admin"],
     ["Admin reads payments", "allow", (db) => getDoc(doc(db, "payments", "P1")), "admin"],
     ["Admin without the role claim reads payments", "deny", (db) => getDoc(doc(db, "payments", "P1")), "adminNoClaim"],

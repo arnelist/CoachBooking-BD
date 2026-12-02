@@ -26,6 +26,12 @@
           "photosPermission": "CoachBooking needs access to your photos to send them in chat.",
           "cameraPermission": "CoachBooking needs access to your camera to send photos in chat."
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "CoachBooking needs access to your location to confirm you are at the location to check in."
+        }
       ]
     ]
   }

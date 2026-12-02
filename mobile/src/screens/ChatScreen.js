@@ -204,7 +204,6 @@ export default function ChatScreen({ route, navigation }) {
                     //A full page means there may be older messages
                     if (messages.length >= count) setCount((c) => c + PAGE_SIZE);
                 }}
-                ListEmptyComponent={<Text style={[styles.muted, styles.flipped]}>No messages yet. Say hello!</Text>}
                 renderItem={({ item }) => {
                     const mine = item.senderId === user.uid;
                     return (
@@ -218,6 +217,8 @@ export default function ChatScreen({ route, navigation }) {
                     );
                 }}
             />
+            {/* Shown above the list instead of ListEmptyComponent, which is flipped differently on iOS and Android */}
+            {messages.length === 0 && <Text style={[styles.muted, styles.empty]}>No messages yet. Say hello!</Text>}
 
             {!!error && <Text style={styles.error}>{error}</Text>}
 
@@ -255,8 +256,7 @@ const styles = StyleSheet.create({
     screen: { flex: 1 },
     center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
     muted: { color: "#6b7280", textAlign: "center" },
-    //The list is inverted, so the empty text must be turned back
-    flipped: { transform: [{ scaleY: -1 }], marginTop: 24 },
+    empty: { position: "absolute", top: 24, left: 0, right: 0 },
     list: { padding: 12, gap: 6 },
     bubble: { maxWidth: "80%", borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8, gap: 4 },
     mine: { alignSelf: "flex-end", backgroundColor: "#111827" },

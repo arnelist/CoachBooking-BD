@@ -35,6 +35,9 @@ const BOOKING_DAYS_AHEAD = 7;
 //Stripe accepts payments of at least 0.50 EUR
 const MIN_PAYMENT_CENTS = 50;
 
+//Check-in is rejected when the phone reports a GPS accuracy worse than this
+const MAX_GPS_ACCURACY_METERS = 100;
+
 module.exports = {
     db,
     STRIPE_SECRET_KEY,
@@ -56,4 +59,5 @@ module.exports = {
     SLOT_LAST_START,
     BOOKING_DAYS_AHEAD,
     MIN_PAYMENT_CENTS,
+    MAX_GPS_ACCURACY_METERS,
 };

@@ -5,6 +5,7 @@ import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "../services/firebase";
 import { checkIn } from "../services/reservations";
 import { authErrorMessage } from "../utils/authErrors";
+import * as Location from "expo-location";
 
 export default function ClientCheckInScreen({ route, navigation }) {
     const { reservationId } = route.params;
@@ -27,9 +28,18 @@ export default function ClientCheckInScreen({ route, navigation }) {
         busyRef.current = true;
         setBusy(true);
         try {
-            await checkIn(reservationId, data);
+            const { status } = await Location.requestForegroundPermissionsAsync();
+            if (status !== "granted") {
+                throw new Error("Location permission not granted");
+            }
+            const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+            await checkIn(reservationId, data, { 
+                latitude: coords.latitude, 
+                longitude: coords.longitude,
+                accuracy: coords.accuracy ?? 9999,
+            });
         } catch (e) {
-            Alert.alert("Check-in failed", authErrorMessage(e), [
+            Alert.alert("Check-in failed", e.code ? authErrorMessage(e) : e.message, [
                 {
                     text: "Try again",
                     onPress: () => {

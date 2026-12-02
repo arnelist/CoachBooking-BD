@@ -15,7 +15,7 @@ import {
 } from "firebase/firestore";
 import { db } from "../firebase";
 
-const EMPTY_FORM = { name: "", address: "", order: "", active: true };
+const EMPTY_FORM = { name: "", address: "", order: "", active: true, latitude: "", longitude: "", radius: "150" };
 
 export default function LocationsPage() {
   const [locations, setLocations] = useState([]);
@@ -53,10 +53,13 @@ export default function LocationsPage() {
   function startEdit(loc) {
     setEditingId(loc.id);
     setForm({
-      name: loc.name,
       address: loc.address,
+      name: loc.name,
       order: String(loc.order),
       active: loc.active,
+      latitude: String(loc.latitude ?? ""),
+      longitude: String(loc.longitude ?? ""),
+      radius: String(loc.radiusMeters ?? 150),
     });
     setError("");
   }
@@ -85,9 +88,21 @@ export default function LocationsPage() {
       return;
     }
 
+    const latitude = Number(form.latitude);
+    const longitude = Number(form.longitude);
+    const radiusMeters = Number(form.radius);
+    if (form.latitude === "" || form.longitude === "" || !(Math.abs(latitude) <= 90) || !(Math.abs(longitude) <= 180)) {
+      setError("Enter valid coordinates, e.g. 54.6872 and 25.2797.");
+      return;
+    }
+    if (!Number.isInteger(radiusMeters) || radiusMeters < 50 || radiusMeters > 1000) {
+      setError("Radius must be a whole number between 50 and 1000 meters.");
+      return;
+    }
+
     setSaving(true);
     try {
-      const data = { name, address, order, active: form.active, updatedAt: serverTimestamp() };
+      const data = { name, address, order, active: form.active, updatedAt: serverTimestamp(), latitude, longitude, radiusMeters };
       if (editingId) {
         await updateDoc(doc(db, "locations", editingId), data);
       } else {
@@ -173,6 +188,43 @@ export default function LocationsPage() {
           </label>
         </div>
 
+        <div className="form-row">
+          <label className="narrow-field">
+            Latitude
+            <input
+              type="number"
+              step="any"
+              value={form.latitude}
+              onChange={(e) => updateField("latitude", e.target.value)}
+              placeholder="54.6872"
+            />
+          </label>
+          <label className="narrow-field">
+            Longitude
+            <input
+              type="number"
+              step="any"
+              value={form.longitude}
+              onChange={(e) => updateField("longitude", e.target.value)}
+              placeholder="25.2797"
+            />
+          </label>
+          <label className="narrow-field">
+            Radius, m
+            <input
+              type="number"
+              min="50"
+              max="1000"
+              step="1"
+              value={form.radius}
+              onChange={(e) => updateField("radius", e.target.value)}
+            />
+          </label>
+        </div>
+        <p className="muted">
+          Tip: right-click the place in Google Maps and click the coordinates to copy them (latitude first).
+        </p>
+
         <label className="checkbox">
           <input
             type="checkbox"
@@ -207,6 +259,7 @@ export default function LocationsPage() {
               <th>Order</th>
               <th>Name</th>
               <th>Address</th>
+              <th>Check-in area</th>
               <th>Status</th>
               <th></th>
             </tr>
@@ -217,6 +270,11 @@ export default function LocationsPage() {
                 <td>{loc.order}</td>
                 <td>{loc.name}</td>
                 <td>{loc.address}</td>
+                <td>
+                  {Number.isFinite(loc.latitude)
+                    ? `${loc.latitude.toFixed(4)}, ${loc.longitude.toFixed(4)} (${loc.radiusMeters} m)`
+                    : <span className="badge badge-inactive">No coordinates</span>}
+                </td>
                 <td>
                   <span className={`badge ${loc.active ? "badge-approved" : "badge-inactive"}`}>
                     {loc.active ? "Active" : "Hidden"}
