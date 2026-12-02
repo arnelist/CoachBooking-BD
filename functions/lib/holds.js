@@ -27,7 +27,7 @@ async function releaseHold(reservationId, reason) {
         }
         return true;
     });
-    if (!released) return;
+    if (!released) return false;
 
     //Cancel unpaid PaymentIntents, so an annulled reservation can't be paid
     const payments = await db
@@ -44,6 +44,7 @@ async function releaseHold(reservationId, reason) {
             console.warn("Could not cancel PaymentIntent", p.id, e.message);
         }
     }
+    return true;
 }
 
 //Cancel confirmed reservation: free time and refund payment

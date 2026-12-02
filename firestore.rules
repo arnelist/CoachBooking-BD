@@ -11,6 +11,7 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if isSelf(uid) || isAdmin();
       allow create: if isSelf(uid)
+        && request.resource.data.keys().hasOnly(["firstName", "lastName", "email", "role", "createdAt", "updatedAt"])
         && request.resource.data.role in ["client", "trainer"]
         && request.resource.data.email == request.auth.token.email;
       allow update: if (isSelf(uid) || isAdmin())
@@ -18,17 +19,31 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    //trainers: clients see only verified and active ones
+    //trainers: clients see only verified and active ones. Private data (email, CV) is in the private/profile document
     match /trainers/{uid} {
       allow read: if isSelf(uid) || isAdmin() || (signedIn() && resource.data.status == "approved" && resource.data.active == true)
       allow create: if isSelf(uid) 
+        && request.resource.data.keys().hasOnly(["firstName", "lastName", "specialization", "education", "description",
+          "priceCents", "locationId", "status", "rejectionReason", "active", "reviewedAt", "createdAt", "updatedAt"])
         && getAfter(/databases/$(database)/documents/users/$(uid)).data.role == "trainer"
         && request.resource.data.status == "pending"
         && request.resource.data.active == true
         && request.resource.data.priceCents is int
-        && request.resource.data.priceCents > 0;
+        && request.resource.data.priceCents >= 50
+        && request.resource.data.priceCents <= 1000000
+        && exists(/databases/$(database)/documents/locations/$(request.resource.data.locationId));
       allow update: if isAdmin();
       allow delete: if false;
+
+      //email and CV of the trainer: only the trainer and the administrator
+      match /private/{doc} {
+        allow read: if isSelf(uid) || isAdmin();
+        allow create: if isSelf(uid)
+          && doc == "profile"
+          && request.resource.data.keys().hasOnly(["email", "cvPath", "cvName"])
+          && getAfter(/databases/$(database)/documents/users/$(uid)).data.role == "trainer";
+        allow update, delete: if false;
+      }
     }
 
     //locations: all see active ones, admin can edit

@@ -2,7 +2,6 @@ const { onRequest } = require("firebase-functions/v2/https");
 const { STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET } = require("./lib/config");
 const { stripe } = require("./lib/helpers");
 const { confirmReservation } = require("./lib/payments");
-const { releaseHold } = require("./lib/holds");
 
 //Stripe reports payment result
 exports.stripeWebhook = onRequest(
@@ -27,9 +26,6 @@ exports.stripeWebhook = onRequest(
         try {
             if (reservationId && event.type === "payment_intent.succeeded") {
                 await confirmReservation(intent, reservationId);
-            }
-            if (reservationId && event.type === "payment_intent.payment_failed") {
-                await releaseHold(reservationId, "payment_failed");
             }
             res.json({ received: true });
         } catch (e) {

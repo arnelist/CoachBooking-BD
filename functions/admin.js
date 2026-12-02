@@ -86,6 +86,8 @@ exports.deleteTrainer = onCall(
         } catch (e) {
             if (e.code !== "auth/user-not-found") throw e;
         }
+        //Sub-collections are not deleted together with the parent document
+        await trainerRef.collection("private").doc("profile").delete();
         await Promise.all([trainerRef.delete(), userRef.delete()]);
         return { ok: true };
     }

@@ -70,7 +70,7 @@ export default function TrainerRegisterScreen({ navigation }) {
     }
     if (s === 1) if (!specialization.trim() || !education.trim()) return 'Please specify your specialization and education';
     if (s === 2) {
-      if (parsePriceToCents(price) === null) return 'Please enter a valid price';
+      if (parsePriceToCents(price) === null) return 'Please enter a price between 0.50 and 10000 EUR';
       if (!locationId) return 'Please select a location';
     }
     return null;
@@ -135,15 +135,18 @@ export default function TrainerRegisterScreen({ navigation }) {
         createdAt: now,
         updatedAt: now,
       });
+      //Email and CV are private, only the trainer and the administrator can read them
+      batch.set(doc(db, 'trainers', uid, 'private', 'profile'), {
+        email: cred.user.email,
+        cvPath,
+        cvName: cv?.name ?? null,
+      });
       batch.set(doc(db, 'trainers', uid), {
         firstName: first,
         lastName: last,
-        email: cred.user.email,
         specialization: specialization.trim(),
         priceCents: parsePriceToCents(price),
         education: education.trim(),
-        cvPath,
-        cvName: cv?.name ?? null,
         description: description.trim(),
         locationId,
         status: 'pending',

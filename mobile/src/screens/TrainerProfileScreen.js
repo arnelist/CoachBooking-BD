@@ -7,7 +7,7 @@ import { useAuth } from "../context/AuthContext";
 import { formatPrice } from "../utils/price";
 
 export default function TrainerProfileScreen() {
-    const { trainer } = useAuth();
+    const { trainer, profile } = useAuth();
     const [locationName, setLocationName] = useState("...");
 
     useEffect(() => {
@@ -21,7 +21,7 @@ export default function TrainerProfileScreen() {
             <Text style={styles.name}>
                 {trainer.firstName} {trainer.lastName}
             </Text>
-            <Text style={styles.muted}>{trainer.email}</Text>
+            <Text style={styles.muted}>{profile.email}</Text>
 
             <View style={styles.card}>
                 <Row label="Specialization" value={trainer.specialization} />

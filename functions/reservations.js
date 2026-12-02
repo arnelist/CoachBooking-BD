@@ -19,14 +19,6 @@ exports.createReservation = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (requ
         throw new HttpsError("permission-denied", "Only clients can book trainings.");
     }
 
-    //Client can only hold one unfinished transaction at once
-    const pending = await db
-        .collection("reservations")
-        .where("clientId", "==", uid)
-        .where("status", "==", "pending")
-        .get();
-    await Promise.all(pending.docs.map((d) => releaseHold(d.id, "replaced")));
-
     const slotRef = db.doc(`timeslots/${timeslotId}`);
     const reservationRef = db.collection("reservations").doc();
 
@@ -81,6 +73,17 @@ exports.createReservation = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (requ
         return trainer.priceCents;
     });
 
+    //Client can only hold one unfinished transaction at once. Older ones are released only now,
+    //so a failed attempt (slot taken) does not cost the client the hold they already have
+    const older = await db
+        .collection("reservations")
+        .where("clientId", "==", uid)
+        .where("status", "==", "pending")
+        .get();
+    await Promise.all(
+        older.docs.filter((d) => d.id !== reservationRef.id).map((d) => releaseHold(d.id, "replaced"))
+    );
+
     try {
         const intent = await stripe().paymentIntents.create(
             {
@@ -120,8 +123,8 @@ exports.cancelPendingReservation = onCall({ secrets: [STRIPE_SECRET_KEY] }, asyn
         if (!reservation || reservation.clientId !== request.auth.uid) {
             throw new HttpsError("not-found", "Reservation not found.");
         }
-        await releaseHold(reservationId, "cancelled");
-        return { ok: true };
+        const released = await releaseHold(reservationId, "cancelled");
+        return { ok: true, released };
 });
 
 //Client cancels a paid reservation at least 24h before start

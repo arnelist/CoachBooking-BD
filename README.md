@@ -125,7 +125,7 @@ For payments, use Stripe test cards, for example `4242 4242 4242 4242` with any 
 
 ## Tests
 
-The Firestore security rules are tested on the local Firestore emulator with a demo project, so real data is never used. The tests try 69 allowed and forbidden actions as a client, a trainer, an administrator and a signed-out user.
+The Firestore security rules are tested on the local Firestore emulator with a demo project, so real data is never used. The tests try 83 allowed and forbidden actions as a client, a trainer, an administrator and a signed-out user.
 
 ```bash
 cd tests

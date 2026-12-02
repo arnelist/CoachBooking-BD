@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { doc, serverTimestamp, updateDoc, writeBatch } from "firebase/firestore";
+import { doc, getDoc, serverTimestamp, updateDoc, writeBatch } from "firebase/firestore";
 import { getDownloadURL, ref } from "firebase/storage";
 import { db, storage, functions } from "../firebase";
 import { parsePriceToCents } from "../utils/price";
@@ -24,6 +24,8 @@ function toForm(trainer) {
 export default function TrainerDetails({ trainer, locations, onClose }) {
     const [form, setForm] = useState(() => toForm(trainer));
     const [cvUrl, setCvUrl] = useState(null);
+    //Email and CV are in a separate private document
+    const [privateData, setPrivateData] = useState(null);
     const [rejecting, setRejecting] = useState(false);
     const [reason, setReason] = useState("");
     const [saving, setSaving] = useState(false);
@@ -33,11 +35,27 @@ export default function TrainerDetails({ trainer, locations, onClose }) {
     const status = getTrainerStatus(trainer);
     const trainerRef = doc(db, "trainers", trainer.id);
 
-    //CV link from Storage
     useEffect(() => {
-        if (!trainer.cvPath) return;
         let cancelled = false;
-        getDownloadURL(ref(storage, trainer.cvPath))
+        setPrivateData(null);
+        getDoc(doc(db, "trainers", trainer.id, "private", "profile"))
+            .then((snap) => {
+                if (!cancelled) setPrivateData(snap.exists() ? snap.data() : {});
+            })
+            .catch((e) => {
+                if (!cancelled) setError(`Could not load contact details (${e.code}).`);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [trainer.id]);
+
+    //CV link from Storage
+    const cvPath = privateData?.cvPath;
+    useEffect(() => {
+        if (!cvPath) return;
+        let cancelled = false;
+        getDownloadURL(ref(storage, cvPath))
             .then((url) => {
                 if (!cancelled) setCvUrl(url);
             })
@@ -47,7 +65,7 @@ export default function TrainerDetails({ trainer, locations, onClose }) {
         return () => {
             cancelled = true;
         };
-    }, [trainer.cvPath]);
+    }, [cvPath]);
 
     function updateField(field, value) {
         setForm((f) => ({ ...f, [field]: value }));
@@ -157,7 +175,7 @@ export default function TrainerDetails({ trainer, locations, onClose }) {
             return;
         }
         if (priceCents === null) {
-            showError("Invalid price. For example: 45 or 45.50.");
+            showError("Invalid price. Between 0.50 and 10000, for example 45 or 45.50.");
             return;
         }
         if (!form.locationId) {
@@ -193,7 +211,7 @@ export default function TrainerDetails({ trainer, locations, onClose }) {
                 <h2>
                     {trainer.firstName} {trainer.lastName}
                 </h2>
-                <p className="muted">{trainer.email}</p>
+                <p className="muted">{privateData?.email ?? "..."}</p>
                 </div>
                 <span className={`badge badge-${status}`}>{STATUS_LABELS[status]}</span>
                 <button type="button" className="btn btn-secondary btn-small" onClick={onClose}>
@@ -213,11 +231,13 @@ export default function TrainerDetails({ trainer, locations, onClose }) {
                 <div>
                 <dt>CV</dt>
                 <dd>
-                    {!trainer.cvPath ? (
+                    {privateData === null ? (
+                    "Loading..."
+                    ) : !cvPath ? (
                     "Not uploaded"
                     ) : cvUrl ? (
                     <a href={cvUrl} target="_blank" rel="noreferrer">
-                        {trainer.cvName ?? "Open CV"}
+                        {privateData.cvName ?? "Open CV"}
                     </a>
                     ) : (
                     "Loading..."

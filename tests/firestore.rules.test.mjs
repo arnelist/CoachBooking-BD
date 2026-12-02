@@ -41,6 +41,7 @@ async function seed() {
         await setDoc(doc(db, "trainers", "trainerT"), { status: "approved", active: true, locationId: "L1", priceCents: 3000 });
         await setDoc(doc(db, "trainers", "trainerU"), { status: "approved", active: true, locationId: "L1", priceCents: 3000 });
         await setDoc(doc(db, "trainers", "pendingP"), { status: "pending", active: true, locationId: "L1", priceCents: 3000 });
+        await setDoc(doc(db, "trainers", "trainerT", "private", "profile"), { email: "t@t.lt", cvPath: "trainers/trainerT/cv.pdf", cvName: "cv.pdf" });
         await setDoc(doc(db, "locations", "L1"), { name: "Active", active: true });
         await setDoc(doc(db, "locations", "L2"), { name: "Hidden", active: false });
 
@@ -70,6 +71,14 @@ const as = (uid) => env.authenticatedContext(uid, { email: `${uid}@t.lt` }).fire
 const guest = () => env.unauthenticatedContext().firestore();
 
 //Valid new timeslot (tomorrow, 1 h), single fields can be overridden
+//A valid new trainers document, as the registration screen writes it
+const newTrainer = (overrides = {}) => ({
+    firstName: "T", lastName: "X", specialization: "Yoga", education: "BSc", description: "",
+    priceCents: 3000, locationId: "L1", status: "pending", rejectionReason: null, active: true,
+    reviewedAt: null, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    ...overrides,
+});
+
 const newSlot = (trainerId, overrides = {}) => ({
     trainerId, locationId: "L1", status: "free", reservationId: null,
     startAt: ts(now + 24 * HOUR), endAt: ts(now + 25 * HOUR), ...overrides,
@@ -95,6 +104,7 @@ const cases = [
     ["Client reads payments", "deny", (db) => getDoc(doc(db, "payments", "P1")), "clientA"],
     ["New user registers as admin", "deny", (db) => setDoc(doc(db, "users", "newbie"), { role: "admin", email: "newbie@t.lt" }), "newbie"],
     ["New user registers as client", "allow", (db) => setDoc(doc(db, "users", "newbie"), { role: "client", email: "newbie@t.lt" }), "newbie"],
+    ["New user registers with an extra field", "deny", (db) => setDoc(doc(db, "users", "newbie"), { role: "client", email: "newbie@t.lt", credits: 99 }), "newbie"],
     ["Client reads a pending trainer", "deny", (db) => getDoc(doc(db, "trainers", "pendingP")), "clientA"],
     ["Client reads an approved trainer", "allow", (db) => getDoc(doc(db, "trainers", "trainerT")), "clientA"],
 
@@ -117,6 +127,21 @@ const cases = [
     ["Trainer edits a location", "deny", (db) => updateDoc(doc(db, "locations", "L1"), { name: "Hacked" }), "trainerT"],
     ["Pending trainer creates a timeslot", "deny", (db) => addDoc(collection(db, "timeslots"), newSlot("pendingP")), "pendingP"],
     ["Trainer registers as already approved", "deny", (db) => setDoc(doc(db, "trainers", "trainerX"), { status: "approved", active: true, priceCents: 3000 }), "trainerX"],
+
+    //Trainer registration (rules for the trainers document and its private/profile document)
+    ["Trainer registers with a valid profile", "allow", (db) => setDoc(doc(db, "trainers", "trainerX"), newTrainer()), "trainerX"],
+    ["Trainer registers with a price below 0.50 EUR", "deny", (db) => setDoc(doc(db, "trainers", "trainerX"), newTrainer({ priceCents: 49 })), "trainerX"],
+    ["Trainer registers with the minimum price (0.50 EUR)", "allow", (db) => setDoc(doc(db, "trainers", "trainerX"), newTrainer({ priceCents: 50 })), "trainerX"],
+    ["Trainer registers with a price above 10000 EUR", "deny", (db) => setDoc(doc(db, "trainers", "trainerX"), newTrainer({ priceCents: 1000001 })), "trainerX"],
+    ["Trainer registers with a non-existent location", "deny", (db) => setDoc(doc(db, "trainers", "trainerX"), newTrainer({ locationId: "NOPE" })), "trainerX"],
+    ["Trainer registers with an extra field", "deny", (db) => setDoc(doc(db, "trainers", "trainerX"), newTrainer({ rating: 5 })), "trainerX"],
+    ["Trainer creates own private profile", "allow", (db) => setDoc(doc(db, "trainers", "trainerX", "private", "profile"), { email: "trainerX@t.lt", cvPath: null, cvName: null }), "trainerX"],
+    ["Trainer creates private profile with an extra field", "deny", (db) => setDoc(doc(db, "trainers", "trainerX", "private", "profile"), { email: "trainerX@t.lt", cvPath: null, cvName: null, admin: true }), "trainerX"],
+    ["Trainer reads own private profile", "allow", (db) => getDoc(doc(db, "trainers", "trainerT", "private", "profile")), "trainerT"],
+    ["Trainer edits own private profile", "deny", (db) => updateDoc(doc(db, "trainers", "trainerT", "private", "profile"), { email: "x@t.lt" }), "trainerT"],
+    ["Another trainer reads a private profile", "deny", (db) => getDoc(doc(db, "trainers", "trainerT", "private", "profile")), "trainerU"],
+    ["Client reads a trainer's private profile", "deny", (db) => getDoc(doc(db, "trainers", "trainerT", "private", "profile")), "clientA"],
+    ["Admin reads a trainer's private profile", "allow", (db) => getDoc(doc(db, "trainers", "trainerT", "private", "profile")), "admin"],
 
     //Admin
     ["Admin approves a pending trainer", "allow", (db) => updateDoc(doc(db, "trainers", "pendingP"), { status: "approved" }), "admin"],

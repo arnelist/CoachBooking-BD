@@ -120,7 +120,6 @@ export default function TrainersPage() {
                     <div>
                       {t.firstName} {t.lastName}
                     </div>
-                    <div className="muted small">{t.email}</div>
                   </td>
                   <td>{t.specialization}</td>
                   <td>{locationNames[t.locationId] ?? "—"}</td>
