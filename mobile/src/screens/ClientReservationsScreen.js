@@ -4,7 +4,8 @@ import { View, Text, Pressable, FlatList, ActivityIndicator, Alert, StyleSheet }
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "../services/firebase";
 import { useAuth } from "../context/AuthContext";
-import { cancelReservation } from "../services/reservations";
+import * as Location from "expo-location";
+import { cancelReservation, reportTrainerNoShow } from "../services/reservations";
 import { openConversation } from "../services/chat";
 import { useConversations } from "../hooks/useConversations";
 import ReservationBadges from "../components/ReservationBadges";
@@ -13,8 +14,10 @@ import { authErrorMessage } from "../utils/authErrors";
 import { toDateKey } from "../utils/dates";
 
 const CANCEL_HOURS = 24;
+//Same as TRAINER_NO_SHOW_AFTER_MINUTES on the server
+const TRAINER_NO_SHOW_MINUTES = 15;
 //pending and expired are unfinished bookings, not shown to the client
-const VISIBLE = ["confirmed", "checkedIn", "noShow", "cancelled"];
+const VISIBLE = ["confirmed", "checkedIn", "noShow", "cancelled", "trainerNoShow", "completed"];
 
 //New messages can be sent only for an active paid reservation (the server checks it too)
 const isChatActive = (r, now) => ["confirmed", "checkedIn"].includes(r.status) && r.endAt.toMillis() > now;
@@ -33,6 +36,7 @@ export default function ClientReservationsScreen({ navigation }) {
     const [now, setNow] = useState(Date.now());
     const [cancellingId, setCancellingId] = useState(null);
     const [openingChatId, setOpeningChatId] = useState(null);
+    const [reportingId, setReportingId] = useState(null);
 
     //Real-time, status changes from the server appear instantly
     useEffect(() => {
@@ -75,6 +79,40 @@ export default function ClientReservationsScreen({ navigation }) {
     }
 
     const today = toDateKey(new Date(now));
+
+    function canReportNoShow(r) {
+        return r.status === "confirmed" && now >= r.startAt.toMillis() + TRAINER_NO_SHOW_MINUTES * 60 * 1000;
+    }
+
+    function confirmNoShow(r) {
+        Alert.alert(
+            "Trainer did not come?",
+            `${r.date}, ${r.startTime} with ${r.trainerName}.\nYou must be at the gym. ${formatPrice(r.priceCents)} will be refunded to your card.`,
+            [
+                { text: "Cancel", style: "cancel" },
+                { text: "Report no-show", style: "destructive", onPress: () => handleNoShow(r.id) },
+            ]
+        );
+    }
+
+    async function handleNoShow(id) {
+        setReportingId(id);
+        try {
+            //The server accepts the report only when the phone is at the gym
+            const { status } = await Location.requestForegroundPermissionsAsync();
+            if (status !== "granted") throw new Error("Location permission not granted");
+            const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+            await reportTrainerNoShow(id, {
+                latitude: coords.latitude,
+                longitude: coords.longitude,
+                accuracy: coords.accuracy ?? 9999,
+            });
+        } catch (e) {
+            Alert.alert("Could not report", e.code ? authErrorMessage(e) : e.message);
+        } finally {
+            setReportingId(null);
+        }
+    }
 
     function confirmCancel(r) {
         Alert.alert(
@@ -172,6 +210,20 @@ export default function ClientReservationsScreen({ navigation }) {
                                 Can't be cancelled less than {CANCEL_HOURS} h before the start.
                             </Text>
                         ) : null}
+
+                        {canReportNoShow(item) && (
+                            <Pressable
+                                style={[styles.outline, reportingId !== null && styles.disabled]}
+                                onPress={() => confirmNoShow(item)}
+                                disabled={reportingId !== null}
+                            >
+                                {reportingId === item.id ? (
+                                    <ActivityIndicator />
+                                ) : (
+                                    <Text style={styles.outlineText}>Trainer did not come</Text>
+                                )}
+                            </Pressable>
+                        )}
 
                         {/* Write to an active reservation, or read the history of a finished or cancelled one */}
                         {(isChatActive(item, now) || chatIds.has(item.id)) && (

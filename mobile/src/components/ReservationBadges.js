@@ -6,6 +6,8 @@ const STATUS = {
     checkedIn: { label: "Attended", tone: "success" },
     noShow: { label: "No-show", tone: "danger" },
     cancelled: { label: "Cancelled", tone: "neutral" },
+    trainerNoShow: { label: "Trainer no-show", tone: "danger" },
+    completed: { label: "Completed", tone: "success" },
 };
 
 const PAYMENT = {

@@ -9,6 +9,7 @@ const trainerCancelReservationFn = httpsCallable(functions, "trainerCancelReserv
 const getCheckInCodeFn = httpsCallable(functions, "getCheckInCode");
 const checkInFn = httpsCallable(functions, "checkIn");
 const markAttendanceFn = httpsCallable(functions, "markAttendance");
+const reportTrainerNoShowFn = httpsCallable(functions, "reportTrainerNoShow");
 
 export async function createReservation(timeslotId) {
     const { data } = await createReservationFn({ timeslotId });
@@ -42,4 +43,8 @@ export function checkIn(reservationId, code, position) {
 
 export function markAttendance(reservationId, attended) {
     return markAttendanceFn({ reservationId, attended });
+}
+
+export function reportTrainerNoShow(reservationId, position) {
+    return reportTrainerNoShowFn({ reservationId, position });
 }

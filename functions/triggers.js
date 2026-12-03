@@ -43,6 +43,14 @@ exports.onReservationChange = onDocumentUpdated({ document: "reservations/{id}",
             } : undefined,
         });
     }
+    if (before.status === "confirmed" && after.status === "noShow") {
+        await notify(after.clientId, { id: `noshow_${reservationId}`, kind: "reservation",
+            title: "Marked as no-show", body: `${after.trainerName}, ${when}`, data });
+    }
+    if (before.status === "confirmed" && after.status === "trainerNoShow") {
+        await notify(after.trainerId, { id: `trainernoshow_${reservationId}`, kind: "reservation",
+            title: "No-show reported", body: `${after.clientName} reported that you did not come (${when}). The payment was refunded`, data });
+    }
     if (after.status === "confirmed" && (before.date !== after.date || before.startTime !== after.startTime)) {
         await notify(after.clientId, {
             id: `moved_${event.id}`, kind: "reservation",

@@ -79,6 +79,10 @@ const RATE_LIMITS = {
 const GMAIL_USER = defineSecret("GMAIL_USER");
 const GMAIL_APP_PASSWORD = defineSecret("GMAIL_APP_PASSWORD");
 
+//Client may report a missing trainer this long after the start. Unmarked sessions are closed after this many hours
+const TRAINER_NO_SHOW_AFTER_MINUTES = 15;
+const COMPLETE_AFTER_HOURS = 24;
+
 module.exports = {
     db,
     STRIPE_SECRET_KEY,
@@ -116,4 +120,6 @@ module.exports = {
     RATE_LIMITS,
     GMAIL_USER,
     GMAIL_APP_PASSWORD,
+    TRAINER_NO_SHOW_AFTER_MINUTES,
+    COMPLETE_AFTER_HOURS,
 };

@@ -1,9 +1,37 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { FieldValue } = require("firebase-admin/firestore");
 const crypto = require("crypto");
-const { db, CHECKIN_SECRET, MAX_GPS_ACCURACY_METERS } = require("./lib/config");
-const { todayInVilnius, checkInSignature, distanceMeters } = require("./lib/helpers");
+const { db, CHECKIN_SECRET, MAX_GPS_ACCURACY_METERS, STRIPE_SECRET_KEY, TRAINER_NO_SHOW_AFTER_MINUTES } = require("./lib/config");
+const { todayInVilnius, checkInSignature, distanceMeters, requireRole } = require("./lib/helpers");
 const { enforceRateLimit } = require("./lib/rateLimit");
+const { refundReservation } = require("./lib/payments");
+
+//Phone position sent by the app: valid numbers and a GPS accuracy that is good enough
+function requirePosition(position) {
+    if (!position
+        || ![position.latitude, position.longitude, position.accuracy].every(Number.isFinite)
+        || Math.abs(position.latitude) > 90
+        || Math.abs(position.longitude) > 180) {
+        throw new HttpsError("invalid-argument", "Your location is missing.");
+    }
+    if (position.accuracy > MAX_GPS_ACCURACY_METERS) {
+        throw new HttpsError("failed-precondition", "Your GPS accuracy is too weak. Move to an open area and try again.");
+    }
+    return position;
+}
+
+//Distance to the gym, rejected when outside its radius. Call it inside a transaction before any write
+async function requireAtLocation(tx, reservation, position, message) {
+    const location = (await tx.get(db.doc(`locations/${reservation.locationId}`))).data();
+    if (!location || ![location.latitude, location.longitude, location.radiusMeters].every(Number.isFinite)) {
+        throw new HttpsError("failed-precondition", "This location has no coordinates yet. Ask the trainer to mark attendance.");
+    }
+    const distance = distanceMeters(position.latitude, position.longitude, location.latitude, location.longitude);
+    if (distance > location.radiusMeters) {
+        throw new HttpsError("failed-precondition", `You are about ${Math.round(distance)} m from the gym. ${message}`);
+    }
+    return distance;
+}
 
 //Trainer shows QR code for today's confirmed reservation
 exports.getCheckInCode = onCall({ secrets: [CHECKIN_SECRET] }, async (request) => {
@@ -25,6 +53,10 @@ exports.getCheckInCode = onCall({ secrets: [CHECKIN_SECRET] }, async (request) =
         throw new HttpsError("failed-precondition", "Check-in is only possible on the training day.");
     }
 
+    //The trainer is at the session, so the client can no longer report a no-show
+    if (!reservation.trainerPresentAt) {
+        await db.doc(`reservations/${reservationId}`).update({ trainerPresentAt: FieldValue.serverTimestamp() });
+    }
     return { code: `${reservationId}.${checkInSignature(reservationId, reservation.date)}` };
 });
 
@@ -44,16 +76,7 @@ exports.checkIn = onCall({ secrets: [CHECKIN_SECRET] }, async (request) => {
         throw new HttpsError("invalid-argument", "This code is not for this reservation.");
     }
 
-    const position = request.data?.position;
-    if (!position 
-        || ![position.latitude, position.longitude, position.accuracy].every(Number.isFinite)
-        || Math.abs(position.latitude) > 90
-        || Math.abs(position.longitude) > 180) {
-        throw new HttpsError("invalid-argument", "Your location is missing.");
-    }
-    if (position.accuracy > MAX_GPS_ACCURACY_METERS) {
-        throw new HttpsError("failed-precondition", "Your GPS accuracy is too weak. Move to an open area and try again.");
-    }
+    const position = requirePosition(request.data?.position);
 
     const reservationRef = db.doc(`reservations/${reservationId}`);
 
@@ -79,15 +102,7 @@ exports.checkIn = onCall({ secrets: [CHECKIN_SECRET] }, async (request) => {
             throw new HttpsError("failed-precondition", `This code is valid on ${reservation.date}.`);
         }
 
-        //The reads must come before write, so location is read here
-        const location = (await tx.get(db.doc(`locations/${reservation.locationId}`))).data();
-        if (!location || ![location.latitude, location.longitude, location.radiusMeters].every(Number.isFinite)) {
-            throw new HttpsError("failed-precondition", "This location has no coordinates yet. Ask the trainer to mark attendance.");
-        }
-        const distance = distanceMeters(position.latitude, position.longitude, location.latitude, location.longitude);
-        if (distance > location.radiusMeters) {
-            throw new HttpsError("failed-precondition", `You are about ${Math.round(distance)} m from the gym. Check-in only works at the location.`);
-        }
+        const distance = await requireAtLocation(tx, reservation, position, "Check-in only works at the location.");
 
         tx.update(reservationRef, {
             status: "checkedIn",
@@ -133,5 +148,37 @@ exports.markAttendance = onCall(async (request) => {
                 : { status: "noShow", updatedAt: FieldValue.serverTimestamp() }
         );
     });
+    return { ok: true };
+});
+
+//Client reports that the trainer did not come. Pays back automatically
+exports.reportTrainerNoShow = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (request) => {
+    const uid = requireRole(request, "client", "Only clients can report a trainer no-show.");
+    const reservationId = request.data?.reservationId;
+    if (typeof reservationId !== "string" || reservationId === "") {
+        throw new HttpsError("invalid-argument", "Reservation is missing.");
+    }
+    //The client must be at the gym, otherwise anyone could skip a session and ask for the money back
+    const position = requirePosition(request.data?.position);
+    const ref = db.doc(`reservations/${reservationId}`);
+
+    await db.runTransaction(async (tx) => {
+        const r = (await tx.get(ref)).data();
+        if (!r || r.clientId !== uid) throw new HttpsError("not-found", "Reservation not found.");
+        if (r.status !== "confirmed") {
+            throw new HttpsError("failed-precondition", "Attendance is already marked or the reservation is cancelled.");
+        }
+        if (Date.now() < r.startAt.toMillis() + TRAINER_NO_SHOW_AFTER_MINUTES * 60 * 1000) {
+            throw new HttpsError("failed-precondition", `You can report this ${TRAINER_NO_SHOW_AFTER_MINUTES} minutes after the start.`);
+        }
+        if (r.trainerPresentAt) {
+            throw new HttpsError("failed-precondition", "The trainer has already opened the check-in code, so this session can't be reported. Contact support if this is wrong.");
+        }
+        await requireAtLocation(tx, r, position, "You can report a no-show only at the location.");
+        tx.update(ref, { status: "trainerNoShow", reportedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+    });
+
+    //Marked even if Stripe fails, retryRefunds finishes the refund
+    await refundReservation(reservationId).catch((e) => console.error("Refund failed, will retry", reservationId, e));
     return { ok: true };
 });

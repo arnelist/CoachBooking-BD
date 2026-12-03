@@ -13,7 +13,7 @@ import { openConversation } from "../services/chat";
 import { useConversations } from "../hooks/useConversations";
 
 //pending and expired are unfinished bookings, the Schedule tab shows them as "Payment pending"
-const VISIBLE = ["confirmed", "checkedIn", "noShow", "cancelled"];
+const VISIBLE = ["confirmed", "checkedIn", "noShow", "cancelled", "trainerNoShow", "completed"];
 
 const STATUS_OPTIONS = [
     { value: "all", label: "Status: all" },
@@ -21,6 +21,8 @@ const STATUS_OPTIONS = [
     { value: "checkedIn", label: "Attended" },
     { value: "noShow", label: "No-show" },
     { value: "cancelled", label: "Cancelled" },
+    { value: "trainerNoShow", label: "Trainer no-show" },
+    { value: "completed", label: "Completed" },
 ];
 
 //New messages can be sent only for an active paid reservation (the server checks it too)

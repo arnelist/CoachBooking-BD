@@ -1,6 +1,6 @@
 const { onSchedule } = require("firebase-functions/v2/scheduler");
-const { db, STRIPE_SECRET_KEY, REMINDERS, REMINDER_WINDOW_MINUTES, EXPO_RECEIPTS_URL, RECEIPT_DELAY_MINUTES, GMAIL_USER, GMAIL_APP_PASSWORD } = require("./lib/config");
-const { Timestamp } = require("firebase-admin/firestore");
+const { db, STRIPE_SECRET_KEY, REMINDERS, REMINDER_WINDOW_MINUTES, EXPO_RECEIPTS_URL, RECEIPT_DELAY_MINUTES, GMAIL_USER, GMAIL_APP_PASSWORD, COMPLETE_AFTER_HOURS } = require("./lib/config");
+const { Timestamp, FieldValue } = require("firebase-admin/firestore");
 const { todayInVilnius, deleteDocs } = require("./lib/helpers");
 const { refundReservation } = require("./lib/payments");
 const { releaseHold } = require("./lib/holds");
@@ -41,7 +41,7 @@ exports.retryRefunds = onSchedule(
     async () => {
         const snap = await db
             .collection("reservations")
-            .where("status", "==", "cancelled")
+            .where("status", "in", ["cancelled", "trainerNoShow"])
             .where("paymentStatus", "==", "paid")
             .get();
         for (const d of snap.docs) {
@@ -108,6 +108,23 @@ exports.checkPushReceipts = onSchedule(
                 }
             }
             await d.ref.delete();
+        }
+    }
+);
+
+//Every hour, close sessions nobody marked (the trainer forgot). The money stays with the trainer
+exports.completeFinishedReservations = onSchedule(
+    { schedule: "every 60 minutes", timeZone: "Europe/Vilnius" },
+    async () => {
+        const cutoff = Timestamp.fromMillis(Date.now() - COMPLETE_AFTER_HOURS * 3600 * 1000);
+        const snap = await db.collection("reservations")
+            .where("status", "==", "confirmed").where("endAt", "<=", cutoff).get();
+        for (const d of snap.docs) {
+            //Re-read inside a transaction: the trainer may have marked it a second ago
+            await db.runTransaction(async (tx) => {
+                if ((await tx.get(d.ref)).data()?.status !== "confirmed") return;
+                tx.update(d.ref, { status: "completed", updatedAt: FieldValue.serverTimestamp() });
+            }).catch((e) => console.error("Complete failed", d.id, e));
         }
     }
 );
