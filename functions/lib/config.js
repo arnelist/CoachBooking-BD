@@ -74,6 +74,7 @@ const RATE_LIMITS = {
     createTimeslot: { max: 60, seconds: 600 },
     checkIn: { max: 10, seconds: 600 },
     registerPushToken: { max: 10, seconds: 3600 },
+    createPackagePurchase: { max: 10, seconds: 3600 },
 };
 
 const GMAIL_USER = defineSecret("GMAIL_USER");
@@ -82,6 +83,18 @@ const GMAIL_APP_PASSWORD = defineSecret("GMAIL_APP_PASSWORD");
 //Client may report a missing trainer this long after the start. Unmarked sessions are closed after this many hours
 const TRAINER_NO_SHOW_AFTER_MINUTES = 15;
 const COMPLETE_AFTER_HOURS = 24;
+
+//Session packages: sizes, discounts (percent) and how long credits are valid
+const PACKAGE_SIZES = [5, 10, 20];
+const PACKAGE_DISCOUNT_PERCENT = 10;
+const BUNDLE_SETS = [1, 2]; //the bundle holds this many credits of every duration
+const BUNDLE_DISCOUNT_PERCENT = 20;
+const PACKAGE_VALID_DAYS = 90;
+const PACKAGE_RETURN_DAYS = 14;
+//Custom bundle: the client picks the sessions. The discount grows with the total number of sessions
+const CUSTOM_BUNDLE_MAX_SESSIONS = 40;
+const CUSTOM_BUNDLE_DISCOUNTS = [{ min: 20, percent: 20 }, { min: 10, percent: 15 }, { min: 5, percent: 10 }];
+const PACKAGE_PENDING_MINUTES = 60; //an unpaid package is cancelled after this long
 
 module.exports = {
     db,
@@ -122,4 +135,13 @@ module.exports = {
     GMAIL_APP_PASSWORD,
     TRAINER_NO_SHOW_AFTER_MINUTES,
     COMPLETE_AFTER_HOURS,
+    PACKAGE_SIZES,
+    PACKAGE_DISCOUNT_PERCENT,
+    BUNDLE_SETS,
+    BUNDLE_DISCOUNT_PERCENT,
+    PACKAGE_VALID_DAYS,
+    PACKAGE_RETURN_DAYS,
+    PACKAGE_PENDING_MINUTES,
+    CUSTOM_BUNDLE_MAX_SESSIONS,
+    CUSTOM_BUNDLE_DISCOUNTS,
 };

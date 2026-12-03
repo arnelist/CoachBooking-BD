@@ -1,13 +1,15 @@
 import ListItem from "../components/ListItem";
 import { useTheme } from "../context/ThemeContext";
 import { useEffect, useState, useMemo } from "react";
-import { View, Text, Pressable, ScrollView, StyleSheet } from "react-native";
+import { View, Text, Pressable, ScrollView, StyleSheet, Switch, Alert } from "react-native";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "../services/firebase";
 import { useAuth } from "../context/AuthContext";
 import { formatPrice } from "../utils/price";
 import { logOut } from "../services/auth";
 import { useNotifications } from "../hooks/useNotifications";
+import { setPackagesEnabled } from "../services/packages";
+import { authErrorMessage } from "../utils/authErrors";
 
 export default function TrainerProfileScreen({ navigation }) {
     const { colors } = useTheme();
@@ -15,6 +17,18 @@ export default function TrainerProfileScreen({ navigation }) {
     const { user, trainer, profile } = useAuth();
     const { unreadCount } = useNotifications(user.uid);
     const [locationName, setLocationName] = useState("...");
+    const [savingPackages, setSavingPackages] = useState(false);
+
+    async function togglePackages(on) {
+        setSavingPackages(true);
+        try {
+            await setPackagesEnabled(on);
+        } catch (e) {
+            Alert.alert("Could not save", authErrorMessage(e));
+        } finally {
+            setSavingPackages(false);
+        }
+    }
 
     useEffect(() => {
         getDoc(doc(db, "locations", trainer.locationId))
@@ -38,6 +52,16 @@ export default function TrainerProfileScreen({ navigation }) {
             </View>
 
             <Text style={styles.muted}>Your name and location can only be updated by the administrator.</Text>
+
+            <View style={styles.card}>
+                <View style={styles.row}>
+                    <Text style={styles.label}>Sell session packages</Text>
+                    <Switch value={trainer.packagesEnabled === true} onValueChange={togglePackages} disabled={savingPackages} />
+                </View>
+                <Text style={styles.muted}>
+                    Clients can buy prepaid sessions with a discount. Packages already bought stay valid when you switch this off.
+                </Text>
+            </View>
 
             <ListItem title="Notifications" subtitle="Reservations, messages and reminders" meta={unreadCount > 0 ? String(unreadCount) : undefined} onPress={() => navigation.navigate("Notifications")} />
             <ListItem title="Edit profile" subtitle="Specialization, education, about, hourly rate" onPress={() => navigation.navigate("EditProfile")} />

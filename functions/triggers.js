@@ -1,10 +1,29 @@
-const { onDocumentUpdated } = require("firebase-functions/v2/firestore");
+const { onDocumentUpdated, onDocumentCreated } = require("firebase-functions/v2/firestore");
 const { db, GMAIL_USER, GMAIL_APP_PASSWORD } = require("./lib/config");
 const { notify } = require("./lib/notify");
 const { sessionDetails, sessionCalendar } = require("./lib/email");
 
 //Functions that send emails need the mail account
 const EMAIL_SECRETS = [GMAIL_USER, GMAIL_APP_PASSWORD];
+
+//A booking was paid: the trainer learns about it, the client gets the confirmation with a calendar file
+async function notifyBooked(reservationId, r) {
+    const when = `${r.date} ${r.startTime}`;
+    const data = { type: "reservation", reservationId };
+    await notify(r.trainerId, {
+        id: `booked_${reservationId}`, kind: "reservation",
+        title: "New booking", body: `${r.clientName}, ${when}`, data,
+    });
+    await notify(r.clientId, {
+        id: `confirmed_${reservationId}`, kind: "reservation",
+        title: "Booking confirmed", body: `${r.trainerName}, ${when}`, data,
+        email: {
+            subject: "Your booking is confirmed",
+            text: `Your training is booked.\n\n${sessionDetails(r)}`,
+            ics: sessionCalendar(reservationId, r),
+        },
+    });
+}
 
 //Reservation events notify the other side. event.id makes retried events harmless
 //Emails go to the client only: confirmation (with a calendar file), cancellation by the trainer, new time
@@ -16,19 +35,7 @@ exports.onReservationChange = onDocumentUpdated({ document: "reservations/{id}",
     const data = { type: "reservation", reservationId };
 
     if (before.status === "pending" && after.status === "confirmed") {
-        await notify(after.trainerId, {
-            id: `booked_${reservationId}`, kind: "reservation",
-            title: "New booking", body: `${after.clientName}, ${when}`, data,
-        });
-        await notify(after.clientId, {
-            id: `confirmed_${reservationId}`, kind: "reservation",
-            title: "Booking confirmed", body: `${after.trainerName}, ${when}`, data,
-            email: {
-                subject: "Your booking is confirmed",
-                text: `Your training is booked.\n\n${sessionDetails(after)}`,
-                ics: sessionCalendar(reservationId, after),
-            },
-        });
+        await notifyBooked(reservationId, after);
     }
     if (before.status === "confirmed" && after.status === "cancelled") {
         const byTrainer = !!after.cancelReason;
@@ -39,7 +46,7 @@ exports.onReservationChange = onDocumentUpdated({ document: "reservations/{id}",
             data,
             email: byTrainer ? {
                 subject: "Your training was cancelled",
-                text: `${after.trainerName} cancelled this session.\nReason: ${after.cancelReason}\nYour payment will be refunded.\n\n${sessionDetails(after)}`,
+                text: `${after.trainerName} cancelled this session.\nReason: ${after.cancelReason}\n${after.packageId ? "Your credit will be returned." : "Your payment will be refunded."}\n\n${sessionDetails(after)}`,
             } : undefined,
         });
     }
@@ -49,7 +56,7 @@ exports.onReservationChange = onDocumentUpdated({ document: "reservations/{id}",
     }
     if (before.status === "confirmed" && after.status === "trainerNoShow") {
         await notify(after.trainerId, { id: `trainernoshow_${reservationId}`, kind: "reservation",
-            title: "No-show reported", body: `${after.clientName} reported that you did not come (${when}). The payment was refunded`, data });
+            title: "No-show reported", body: `${after.clientName} reported that you did not come (${when}). ${after.packageId ? "The credit was returned" : "The payment was refunded"}`, data });
     }
     if (after.status === "confirmed" && (before.date !== after.date || before.startTime !== after.startTime)) {
         await notify(after.clientId, {
@@ -97,4 +104,10 @@ exports.onPaymentRefunded = onDocumentUpdated("payments/{id}", async (event) => 
         body: `${(after.amount / 100).toFixed(2)} EUR for ${reservation.date} ${reservation.startTime}`,
         data: { type: "reservation", reservationId: after.reservationId },
     });
+});
+
+//Paid with a credit: the reservation is created already confirmed
+exports.onReservationCreated = onDocumentCreated({ document: "reservations/{id}", secrets: EMAIL_SECRETS }, async (event) => {
+    const r = event.data.data();
+    if (r.status === "confirmed") await notifyBooked(event.params.id, r);
 });

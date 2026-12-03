@@ -22,6 +22,10 @@ const VISIBLE = ["confirmed", "checkedIn", "noShow", "cancelled", "trainerNoShow
 //New messages can be sent only for an active paid reservation (the server checks it too)
 const isChatActive = (r, now) => ["confirmed", "checkedIn"].includes(r.status) && r.endAt.toMillis() > now;
 
+//What the client gets back: a credit-paid session returns the credit, a card-paid one the money
+const refundText = (r) =>
+    r.packageId ? "Your credit will be returned." : `${formatPrice(r.priceCents)} will be refunded to your card.`;
+
 export default function ClientReservationsScreen({ navigation }) {
     const { colors } = useTheme();
     const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -87,7 +91,7 @@ export default function ClientReservationsScreen({ navigation }) {
     function confirmNoShow(r) {
         Alert.alert(
             "Trainer did not come?",
-            `${r.date}, ${r.startTime} with ${r.trainerName}.\nYou must be at the gym. ${formatPrice(r.priceCents)} will be refunded to your card.`,
+            `${r.date}, ${r.startTime} with ${r.trainerName}.\nYou must be at the gym. ${refundText(r)}`,
             [
                 { text: "Cancel", style: "cancel" },
                 { text: "Report no-show", style: "destructive", onPress: () => handleNoShow(r.id) },
@@ -117,7 +121,7 @@ export default function ClientReservationsScreen({ navigation }) {
     function confirmCancel(r) {
         Alert.alert(
             "Cancel reservation?",
-            `${r.date}, ${r.startTime}-${r.endTime} with ${r.trainerName}.\n${formatPrice(r.priceCents)} will be refunded to your card.`,
+            `${r.date}, ${r.startTime}-${r.endTime} with ${r.trainerName}.\n${refundText(r)}`,
             [
                 { text: "Keep", style: "cancel" },
                 { text: "Cancel reservation", style: "destructive", onPress: () => handleCancel(r.id) },

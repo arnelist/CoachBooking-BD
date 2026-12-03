@@ -11,8 +11,8 @@ const checkInFn = httpsCallable(functions, "checkIn");
 const markAttendanceFn = httpsCallable(functions, "markAttendance");
 const reportTrainerNoShowFn = httpsCallable(functions, "reportTrainerNoShow");
 
-export async function createReservation(timeslotId) {
-    const { data } = await createReservationFn({ timeslotId });
+export async function createReservation(timeslotId, useCredit = false) {
+    const { data } = await createReservationFn({ timeslotId, useCredit });
     return data;
 }
 

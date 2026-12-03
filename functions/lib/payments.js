@@ -1,6 +1,7 @@
 const { FieldValue } = require("firebase-admin/firestore");
 const { db } = require("./config");
 const { stripe } = require("./helpers");
+const { returnCredit } = require("./packages");
 
 //Payment success: confirm reservation, or refund if annulled meanwhile
 async function confirmReservation(intent, reservationId) {
@@ -42,6 +43,12 @@ async function confirmReservation(intent, reservationId) {
 
 //Refund every successful payment
 async function refundReservation(reservationId) {
+    const reservation = (await db.doc(`reservations/${reservationId}`).get()).data();
+    //Paid with a credit: no money to refund, the credit goes back to the package
+    if (reservation?.paymentStatus === "credit") {
+        await returnCredit(reservationId);
+        return;
+    }
     const payments = await db
         .collection("payments")
         .where("reservationId", "==", reservationId)

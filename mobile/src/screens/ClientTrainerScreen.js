@@ -8,6 +8,9 @@ import { getNextDays } from "../utils/dates";
 import { formatPrice } from "../utils/price";
 import { createReservation } from "../services/reservations";
 import { authErrorMessage } from "../utils/authErrors";
+import { useAuth } from "../context/AuthContext";
+import { useCreditPackages } from "../hooks/useCreditPackages";
+import { countCredits } from "../utils/packages";
 
 export default function ClientTrainerScreen ({ route, navigation }) {
     const { colors } = useTheme();
@@ -20,6 +23,8 @@ export default function ClientTrainerScreen ({ route, navigation }) {
     const [slotsLoading, setSlotsLoading] = useState(true);
     const [selectedSlotId, setSelectedSlotId] = useState(null);
     const [booking, setBooking] = useState(false);
+    const { user } = useAuth();
+    const packages = useCreditPackages(user.uid);
 
     //Real-time profile
     useEffect(() => {
@@ -60,15 +65,27 @@ export default function ClientTrainerScreen ({ route, navigation }) {
     //If timeslot gone, selection is inactive
     const selectedSlot = slots.find((s) => s.id === selectedSlotId) ?? null;
 
+    //Credits of this trainer that fit the length of the chosen slot
+    const slotMinutes = selectedSlot
+        ? Math.round((selectedSlot.endAt.toMillis() - selectedSlot.startAt.toMillis()) / 60000)
+        : 0;
+    const creditsForSlot = packages
+        .filter((p) => p.trainerId === trainerId)
+        .reduce((sum, p) => sum + (p.credits?.[slotMinutes] ?? 0), 0);
+    const creditsTotal = packages
+        .filter((p) => p.trainerId === trainerId)
+        .reduce((sum, p) => sum + countCredits(p.credits), 0);
+
     function selectDay(key) {
         setSelectedDay(key);
         setSelectedSlotId(null);
     }
 
-    async function handleBook() {
+    async function handleBook(useCredit = false) {
         setBooking(true);
         try {
-            const { reservationId, clientSecret } = await createReservation(selectedSlotId);
+            //Paid with a credit: no clientSecret, the screen shows "Booking confirmed" at once
+            const { reservationId, clientSecret } = await createReservation(selectedSlotId, useCredit);
             setSelectedSlotId(null);
             navigation.navigate("Checkout", { reservationId, clientSecret });
         } catch(e) {
@@ -114,6 +131,17 @@ export default function ClientTrainerScreen ({ route, navigation }) {
                     </View>
                 </View>
 
+                {trainer.packagesEnabled === true && (
+                    <Pressable style={styles.card} onPress={() => navigation.navigate("Packages", { trainerId })}>
+                        <Text style={styles.sectionTitle}>Session packages</Text>
+                        <Text style={styles.muted}>Buy several sessions in advance and save up to 20 %.</Text>
+                    </Pressable>
+                )}
+
+                {creditsTotal > 0 && (
+                    <Text style={styles.muted}>You have {creditsTotal} prepaid sessions with this trainer.</Text>
+                )}
+
                 <Text style={styles.sectionTitle}>Available times</Text>
                 <DayPicker days={days} value={selectedDay} onChange={selectDay} />
 
@@ -142,16 +170,29 @@ export default function ClientTrainerScreen ({ route, navigation }) {
             </ScrollView>
 
             <View style={styles.footer}>
+                {creditsForSlot > 0 && (
+                    <Pressable
+                        style={[styles.button, booking && styles.buttonDisabled]}
+                        onPress={() => handleBook(true)}
+                        disabled={booking}
+                    >
+                        <Text style={styles.buttonText}>
+                            Use 1 credit ({creditsForSlot} x {slotMinutes} min left)
+                        </Text>
+                    </Pressable>
+                )}
                 <Pressable
-                    style={[styles.button, (!selectedSlot || booking) && styles.buttonDisabled]}
-                    onPress={handleBook}
+                    style={creditsForSlot > 0 ? styles.secondary : [styles.button, (!selectedSlot || booking) && styles.buttonDisabled]}
+                    onPress={() => handleBook(false)}
                     disabled={!selectedSlot || booking}
                 >
                     {booking ? (
-                        <ActivityIndicator color={colors.onPrimary} />
+                        <ActivityIndicator color={creditsForSlot > 0 ? colors.text : colors.onPrimary} />
                     ) : (
-                        <Text style={styles.buttonText}>
-                            {selectedSlot ? `Book ${selectedSlot.startTime}-${selectedSlot.endTime}` : "Choose a time"}
+                        <Text style={creditsForSlot > 0 ? styles.secondaryText : styles.buttonText}>
+                            {creditsForSlot > 0
+                                ? "Pay by card instead"
+                                : selectedSlot ? `Book ${selectedSlot.startTime}-${selectedSlot.endTime}` : "Choose a time"}
                         </Text>
                     )}
                 </Pressable>
@@ -197,6 +238,7 @@ const makeStyles = (c) => StyleSheet.create({
 
     footer: {
         padding: 16,
+        gap: 8,
         borderTopWidth: 1,
         borderTopColor: c.border,
         backgroundColor: c.surface,
@@ -204,4 +246,6 @@ const makeStyles = (c) => StyleSheet.create({
     button: { backgroundColor: c.primary, padding: 14, borderRadius: 8, alignItems: "center" },
     buttonDisabled: { opacity: 0.4 },
     buttonText: { color: c.onPrimary, fontWeight: "600", fontSize: 16 },
+    secondary: { padding: 12, alignItems: "center" },
+    secondaryText: { color: c.text, fontWeight: "600", fontSize: 16 },
 });

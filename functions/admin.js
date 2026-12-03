@@ -4,6 +4,8 @@ const { getAuth } = require("firebase-admin/auth");
 const { getStorage } = require("firebase-admin/storage");
 const { db, STRIPE_SECRET_KEY, DELETED_TRAINER_NAME } = require("./lib/config");
 const { refundReservation } = require("./lib/payments");
+const { refundPackage } = require("./lib/packages");
+const { notify } = require("./lib/notify");
 const { releaseHold, cancelConfirmedReservation } = require("./lib/holds");
 const { deleteDocs, requireRole } = require("./lib/helpers");
 
@@ -65,6 +67,27 @@ exports.deleteTrainer = onCall(
             throw new HttpsError(
                 "unavailable",
                 "Some payments could not be refunded. The trainer is deactivated, please try again later."
+            );
+        }
+
+        //3b. Unused credits are paid back as money, the client did nothing wrong. Credits of cancelled sessions are already returned
+        const packages = await db.collection("creditPackages")
+            .where("trainerId", "==", trainerId).where("status", "==", "active").get();
+        try {
+            for (const d of packages.docs) {
+                const amountCents = await refundPackage(d.id);
+                if (amountCents > 0) {
+                    await notify(d.data().clientId, {
+                        id: `packagerefund_${d.id}`, kind: "reservation", title: "Credits refunded",
+                        body: `${(amountCents / 100).toFixed(2)} EUR for your unused sessions`, data: { type: "account" },
+                    });
+                }
+            }
+        } catch (e) {
+            console.error("Package refund failed while deleting trainer", trainerId, e);
+            throw new HttpsError(
+                "unavailable",
+                "Some package payments could not be refunded. The trainer is deactivated, please try again later."
             );
         }
 

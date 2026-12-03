@@ -67,6 +67,8 @@ async function seed() {
         await setDoc(doc(db, "reservations", "R1"), { clientId: "clientA", trainerId: "trainerT", status: "confirmed" });
         await setDoc(doc(db, "reservations", "R2"), { clientId: "clientB", trainerId: "trainerU", status: "confirmed" });
         await setDoc(doc(db, "payments", "P1"), { reservationId: "R1", status: "succeeded" });
+        await setDoc(doc(db, "creditPackages", "K1"), { clientId: "clientA", trainerId: "trainerT", status: "active", credits: { "60": 10 } });
+        await setDoc(doc(db, "creditLedger", "grant_K1"), { packageId: "K1", clientId: "clientA", trainerId: "trainerT", type: "granted" });
 
         await setDoc(doc(db, "conversations", "R1"), {
             reservationId: "R1", clientId: "clientA", trainerId: "trainerT", clientName: "C A", trainerName: "T T",
@@ -224,6 +226,18 @@ const cases = [
     ["Client reads own rate limit counter", "deny", (db) => getDoc(doc(db, "rateLimits", "clientA_sendMessage")), "clientA"],
     ["Client resets own rate limit counter", "deny", (db) => setDoc(doc(db, "rateLimits", "clientA_sendMessage"), { count: 0 }), "clientA"],
     ["Admin writes a rate limit counter", "deny", (db) => setDoc(doc(db, "rateLimits", "clientA_sendMessage"), { count: 0 }), "admin"],
+
+    //Session packages and the credit ledger are written only by the server
+    ["Client reads own package", "allow", (db) => getDoc(doc(db, "creditPackages", "K1")), "clientA"],
+    ["Trainer reads a package bought from them", "allow", (db) => getDoc(doc(db, "creditPackages", "K1")), "trainerT"],
+    ["Another client reads the package", "deny", (db) => getDoc(doc(db, "creditPackages", "K1")), "clientB"],
+    ["Another trainer reads the package", "deny", (db) => getDoc(doc(db, "creditPackages", "K1")), "trainerU"],
+    ["Client adds credits to own package", "deny", (db) => updateDoc(doc(db, "creditPackages", "K1"), { credits: { "60": 99 } }), "clientA"],
+    ["Client creates an active package", "deny", (db) => setDoc(doc(db, "creditPackages", "K2"), { clientId: "clientA", trainerId: "trainerT", status: "active", credits: { "60": 5 } }), "clientA"],
+    ["Client deletes own package", "deny", (db) => deleteDoc(doc(db, "creditPackages", "K1")), "clientA"],
+    ["Client reads own ledger entry", "allow", (db) => getDoc(doc(db, "creditLedger", "grant_K1")), "clientA"],
+    ["Trainer reads the ledger", "deny", (db) => getDoc(doc(db, "creditLedger", "grant_K1")), "trainerT"],
+    ["Client edits the ledger", "deny", (db) => updateDoc(doc(db, "creditLedger", "grant_K1"), { type: "returned" }), "clientA"],
 
     //Not signed in
     ["Guest reads active location", "allow", (db) => getDoc(doc(db, "locations", "L1")), null],

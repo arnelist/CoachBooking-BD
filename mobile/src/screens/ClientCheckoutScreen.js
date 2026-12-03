@@ -3,7 +3,7 @@ import { useEffect, useState, useMemo } from "react";
 import { View, Text, Pressable, ActivityIndicator, Alert, StyleSheet } from "react-native";
 import { doc, onSnapshot } from "firebase/firestore";
 import { useStripe } from "@stripe/stripe-react-native";
-import * as Linking from "expo-linking";
+import { paymentSheetParams } from "../utils/stripe";
 import { db } from "../services/firebase";
 import { cancelPendingReservation } from "../services/reservations";
 import { formatPrice } from "../utils/price";
@@ -41,32 +41,8 @@ export default function ClientCheckoutScreen({ route, navigation }) {
 
     //Stripe payment form, card data -> only to stripe
     useEffect(() => {
-        initPaymentSheet({
-            paymentIntentClientSecret: clientSecret,
-            merchantDisplayName: "CoachBooking",
-            returnURL: Linking.createURL("stripe-redirect"),
-            //The payment form follows the app theme
-            style: isDark ? "alwaysDark" : "alwaysLight",
-            appearance: {
-                colors: {
-                    primary: colors.primary,
-                    background: colors.background,
-                    componentBackground: colors.surface,
-                    componentBorder: colors.borderStrong,
-                    componentDivider: colors.border,
-                    primaryText: colors.text,
-                    secondaryText: colors.textMuted,
-                    componentText: colors.text,
-                    placeholderText: colors.textFaint,
-                    icon: colors.textMuted,
-                    error: colors.danger,
-                },
-                //Dark text on the light "Pay" button in dark mode
-                primaryButton: {
-                    colors: { background: colors.primary, text: colors.onPrimary, border: colors.primary },
-                },
-            },
-        }).then(({ error }) => {
+        if (!clientSecret) return; //paid with a credit, nothing to pay
+        initPaymentSheet(paymentSheetParams(clientSecret, colors, isDark)).then(({ error }) => {
             if (error) Alert.alert("Payment unavailable", error.message);
             else setSheetReady(true);
         });

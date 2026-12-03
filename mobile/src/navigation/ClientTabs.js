@@ -7,6 +7,7 @@ import ClientTrainerScreen from "../screens/ClientTrainerScreen";
 import ClientReservationsScreen from "../screens/ClientReservationsScreen";
 import { ClientProfileStack } from "./ProfileStack";
 import ClientCheckoutScreen from "../screens/ClientCheckoutScreen";
+import ClientPackagesScreen from "../screens/ClientPackagesScreen";
 import ClientCheckInScreen from "../screens/ClientCheckInScreen";
 import MessagesStack from "./MessagesStack";
 import { useAuth } from "../context/AuthContext";
@@ -46,6 +47,11 @@ function BookStack() {
                 name="Checkout"
                 component={ClientCheckoutScreen}
                 options={{ title: "Confirm booking" }}
+            />
+            <Stack.Screen
+                name="Packages"
+                component={ClientPackagesScreen}
+                options={{ title: "Session packages" }}
             />
         </Stack.Navigator>
     );

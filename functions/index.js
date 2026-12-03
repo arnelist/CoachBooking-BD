@@ -13,4 +13,5 @@ module.exports = {
     ...require("./trainers"),
     ...require("./notifications"),
     ...require("./triggers"),
+    ...require("./packages"),
 };

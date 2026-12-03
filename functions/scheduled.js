@@ -1,7 +1,7 @@
 const { onSchedule } = require("firebase-functions/v2/scheduler");
-const { db, STRIPE_SECRET_KEY, REMINDERS, REMINDER_WINDOW_MINUTES, EXPO_RECEIPTS_URL, RECEIPT_DELAY_MINUTES, GMAIL_USER, GMAIL_APP_PASSWORD, COMPLETE_AFTER_HOURS } = require("./lib/config");
+const { db, STRIPE_SECRET_KEY, REMINDERS, REMINDER_WINDOW_MINUTES, EXPO_RECEIPTS_URL, RECEIPT_DELAY_MINUTES, GMAIL_USER, GMAIL_APP_PASSWORD, COMPLETE_AFTER_HOURS, PACKAGE_PENDING_MINUTES } = require("./lib/config");
 const { Timestamp, FieldValue } = require("firebase-admin/firestore");
-const { todayInVilnius, deleteDocs } = require("./lib/helpers");
+const { todayInVilnius, deleteDocs, stripe } = require("./lib/helpers");
 const { refundReservation } = require("./lib/payments");
 const { releaseHold } = require("./lib/holds");
 const { notify } = require("./lib/notify");
@@ -125,6 +125,45 @@ exports.completeFinishedReservations = onSchedule(
                 if ((await tx.get(d.ref)).data()?.status !== "confirmed") return;
                 tx.update(d.ref, { status: "completed", updatedAt: FieldValue.serverTimestamp() });
             }).catch((e) => console.error("Complete failed", d.id, e));
+        }
+    }
+);
+
+//Every night, packages whose time is up are marked as expired. Credits do not roll over
+exports.expireCreditPackages = onSchedule(
+    { schedule: "every day 03:30", timeZone: "Europe/Vilnius" },
+    async () => {
+        const snap = await db
+            .collection("creditPackages")
+            .where("status", "==", "active")
+            .where("expiresAt", "<=", Timestamp.now())
+            .get();
+        for (const d of snap.docs) {
+            await d.ref.update({ status: "expired", updatedAt: FieldValue.serverTimestamp() });
+        }
+    }
+);
+
+//Every 15 min, unpaid packages are cancelled. The payment is cancelled first, so a late payment can't hit a dead package
+exports.cancelUnpaidPackages = onSchedule(
+    { schedule: "every 15 minutes", timeZone: "Europe/Vilnius", secrets: [STRIPE_SECRET_KEY] },
+    async () => {
+        const cutoff = Timestamp.fromMillis(Date.now() - PACKAGE_PENDING_MINUTES * 60 * 1000);
+        const snap = await db
+            .collection("creditPackages")
+            .where("status", "==", "pending")
+            .where("createdAt", "<=", cutoff)
+            .get();
+        for (const d of snap.docs) {
+            try {
+                //A package without a payment was never completed
+                if (d.data().paymentIntentId) await stripe().paymentIntents.cancel(d.data().paymentIntentId);
+            } catch (e) {
+                //Already paid or processing: the webhook activates the package
+                console.warn("Could not cancel package payment", d.id, e.message);
+                continue;
+            }
+            await d.ref.update({ status: "expired", updatedAt: FieldValue.serverTimestamp() });
         }
     }
 );

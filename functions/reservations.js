@@ -4,6 +4,7 @@ const { stripe, requireRole, requireVerifiedEmail } = require("./lib/helpers");
 const { releaseHold, cancelConfirmedReservation } = require("./lib/holds");
 const { db, STRIPE_SECRET_KEY, HOLD_MINUTES, CURRENCY, CANCEL_HOURS, MIN_PAYMENT_CENTS } = require("./lib/config");
 const { enforceRateLimit } = require("./lib/rateLimit");
+const { sessionPriceCents } = require("./lib/packages");
 
 //Once reservation starts, timeslot is blocked for others
 exports.createReservation = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (request) => {
@@ -11,6 +12,7 @@ exports.createReservation = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (requ
     requireVerifiedEmail(request);
     await enforceRateLimit(uid, "createReservation");
 
+    const useCredit = request.data?.useCredit === true;
     const timeslotId = request.data?.timeslotId;
     if (typeof timeslotId !== "string" || timeslotId === "") {
         throw new HttpsError("invalid-argument", "Timeslot is missing.");
@@ -20,7 +22,7 @@ exports.createReservation = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (requ
     const slotRef = db.doc(`timeslots/${timeslotId}`);
     const reservationRef = db.collection("reservations").doc();
 
-    const priceCents = await db.runTransaction(async (tx) => {
+    const { priceCents, paidWithCredit } = await db.runTransaction(async (tx) => {
         //First read, then write
         const slot = (await tx.get(slotRef)).data();
         if (!slot) throw new HttpsError("not-found", "This time is no longer available.");
@@ -58,14 +60,33 @@ exports.createReservation = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (requ
 
         //Price is calculated here from the hourly rate and the slot length, never taken from the app
         const durationMinutes = Math.round((slot.endAt.toMillis() - slot.startAt.toMillis()) / 60000);
-        const priceCents = Math.floor((trainer.hourlyRateCents * durationMinutes + 30) / 60);
+        const priceCents = sessionPriceCents(trainer.hourlyRateCents, durationMinutes);
         if (!Number.isInteger(priceCents) || priceCents < MIN_PAYMENT_CENTS) {
             throw new HttpsError("failed-precondition", "The price of this session is not valid.");
         }
 
         const holdExpiresAt = Timestamp.fromMillis(now + HOLD_MINUTES * 60 * 1000);
 
-        tx.update(slotRef, { status: "held", reservationId: reservationRef.id, holdExpiresAt });
+        //Paying with a credit: take the package that expires first and still has a credit of this length
+        let creditPackage = null;
+        if (useCredit) {
+            const packages = await tx.get(
+                db.collection("creditPackages")
+                    .where("clientId", "==", uid)
+                    .where("trainerId", "==", slot.trainerId)
+                    .where("status", "==", "active")
+            );
+            creditPackage = packages.docs
+                .filter((d) => d.data().expiresAt.toMillis() > now && d.data().credits?.[durationMinutes] > 0)
+                .sort((a, b) => a.data().expiresAt.toMillis() - b.data().expiresAt.toMillis())[0] ?? null;
+            if (!creditPackage) {
+                throw new HttpsError("failed-precondition", "You have no credit for this session. Pay by card instead.");
+            }
+        }
+
+        tx.update(slotRef, creditPackage
+            ? { status: "booked", reservationId: reservationRef.id, holdExpiresAt: null }
+            : { status: "held", reservationId: reservationRef.id, holdExpiresAt });
         tx.set(reservationRef, {
             clientId: uid,
             clientName: `${user.firstName} ${user.lastName}`,
@@ -82,14 +103,31 @@ exports.createReservation = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (requ
             durationMinutes,
             hourlyRateCents: trainer.hourlyRateCents,
             priceCents,
-            status: "pending",
-            paymentStatus: "unpaid",
-            holdExpiresAt,
+            status: creditPackage ? "confirmed" : "pending",
+            paymentStatus: creditPackage ? "credit" : "unpaid",
+            packageId: creditPackage ? creditPackage.id : null,
+            holdExpiresAt: creditPackage ? null : holdExpiresAt,
             createdAt: FieldValue.serverTimestamp(),
             updatedAt: FieldValue.serverTimestamp(),
         });
-        return priceCents;
+        if (creditPackage) {
+            //credits can't go below zero
+            tx.update(creditPackage.ref, {
+                [`credits.${durationMinutes}`]: FieldValue.increment(-1),
+                updatedAt: FieldValue.serverTimestamp(),
+            });
+            //Fixed ID makes second "used" entry impossible to same reservation
+            tx.create(db.doc(`creditLedger/used_${reservationRef.id}`), {
+                packageId: creditPackage.id, clientId: uid, trainerId: slot.trainerId,
+                reservationId: reservationRef.id, type: "used", minutes: durationMinutes,
+                createdAt: FieldValue.serverTimestamp(),
+            });
+        }
+        return { priceCents, paidWithCredit: !!creditPackage };
     });
+
+    //Credit needs no card payment and creates no hold, so the client's other unpaid hold stays
+    if (paidWithCredit) return { reservationId: reservationRef.id, paidWithCredit: true };
 
     //Client can only hold one unfinished transaction at once. Older ones are released only now,
     //so a failed attempt (slot taken) does not cost the client the hold they already have
