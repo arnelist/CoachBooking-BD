@@ -3,6 +3,7 @@ const { FieldValue } = require("firebase-admin/firestore");
 const { getStorage } = require("firebase-admin/storage");
 const { db, PREVIEW_LENGTH, MAX_MESSAGE_LENGTH, MESSAGE_ID_PATTERN } = require("./lib/config");
 const { isChatOpen, requireVerifiedEmail } = require("./lib/helpers");
+const { notify } = require("./lib/notify");
 
 //Chat of one reservation, between its client and trainer. The conversation ID is the reservation ID
 //A new conversation needs an active paid reservation. An existing one stays readable (history)
@@ -92,8 +93,11 @@ exports.sendMessage = onCall(async (request) => {
     const reservationRef = db.doc(`reservations/${conversationId}`);
     const messageRef = conversationRef.collection("messages").doc(messageId);
 
+    let toNotify = null;
+
     try {
         await db.runTransaction(async (tx) => {
+            toNotify = null; //a transaction can be retried
             const conversation = (await tx.get(conversationRef)).data();
             if (!conversation || (conversation.clientId !== uid && conversation.trainerId !== uid)) {
                 throw new HttpsError("not-found", "Conversation not found.");
@@ -112,16 +116,34 @@ exports.sendMessage = onCall(async (request) => {
                 imagePath,
                 createdAt: FieldValue.serverTimestamp(),
             });
+            const fromClient = uid === conversation.clientId;
+            const unreadField = fromClient ? "unreadTrainer" : "unreadClient";
+            //Every message notifies the other person
+            toNotify = {
+                uid: fromClient ? conversation.trainerId : conversation.clientId,
+                from: fromClient ? conversation.clientName : conversation.trainerName,
+            };
             tx.update(conversationRef, {
                 lastMessage: (text || "Photo").slice(0, PREVIEW_LENGTH),
                 lastMessageAt: FieldValue.serverTimestamp(),
                 lastSenderId: uid,
-                [uid === conversation.clientId ? "unreadTrainer" : "unreadClient"]: FieldValue.increment(1),
+                [unreadField]: FieldValue.increment(1),
             });
         });
     } catch (e) {
         //Same message was already saved (the app retried), nothing to do
         if (e.code !== 6) throw e;
+    }
+
+    //A failed notification must not fail a message that is already saved
+    if (toNotify) {
+        await notify(toNotify.uid, {
+            id: `message_${messageId}`,
+            kind: "message",
+            title: toNotify.from,
+            body: (text || "Sent a photo").slice(0, PREVIEW_LENGTH),
+            data: { type: "message", conversationId },
+        }).catch((e) => console.error("Message notification failed", e));
     }
     return { ok: true };
 });

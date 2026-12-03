@@ -30,6 +30,7 @@ import ChatImage from "../components/ChatImage";
 import { authErrorMessage } from "../utils/authErrors";
 import { formatMessageTime } from "../utils/dates";
 import { isOnline, OFFLINE_MESSAGE } from "../utils/network";
+import { markChatNotificationsRead } from "../services/notificationsInbox";
 
 const PAGE_SIZE = 50;
 const OPEN_STATUSES = ["confirmed", "checkedIn"];
@@ -103,10 +104,10 @@ export default function ChatScreen({ route, navigation }) {
     //Messages are read while the chat is open and visible
     const unread = conversation?.[unreadField] ?? 0;
     useEffect(() => {
-        if (focused && unread > 0) {
-            markConversationRead(conversationId, unreadField).catch(() => {});
-        }
-    }, [focused, unread, conversationId, unreadField]);
+        if (!focused) return;
+        markChatNotificationsRead(user.uid, conversationId).catch(() => {});
+        if (unread > 0) markConversationRead(conversationId, unreadField).catch(() => {});
+    }, [focused, unread, conversationId, unreadField, user.uid]);
 
     const isOpen =
         !!reservation && OPEN_STATUSES.includes(reservation.status) && reservation.endAt.toMillis() > now;

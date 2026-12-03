@@ -4,6 +4,13 @@ service cloud.firestore {
 
     function signedIn() { return request.auth != null; }
     function isSelf(uid) { return signedIn() && request.auth.uid == uid; }
+    //Push preferences: only the known kinds, true or false
+    function validPushPrefs() {
+      return !("pushPrefs" in request.resource.data)
+        || (request.resource.data.pushPrefs is map
+            && request.resource.data.pushPrefs.keys().hasOnly(["message", "reservation", "reminder"])
+            && request.resource.data.pushPrefs.values().hasOnly([true, false]));
+    }
     function isAdmin() { return signedIn() && request.auth.token.role == "admin"; }
 
     //user sees self, admin sees all
@@ -13,9 +20,20 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(["firstName", "lastName", "email", "role", "createdAt", "updatedAt"])
         && request.resource.data.role in ["client", "trainer"]
         && request.resource.data.email == request.auth.token.email;
+      //Only the owner changes push preferences, the admin can still edit the name
       allow update: if (isSelf(uid) || isAdmin())
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["firstName", "lastName", "updatedAt"]);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["firstName", "lastName", "pushPrefs", "updatedAt"])
+        && (!("pushPrefs" in request.resource.data.diff(resource.data).affectedKeys()) || isSelf(uid))
+        && validPushPrefs();
       allow delete: if false;
+      //In-app notifications are written by the server; the owner reads them, marks them as read and deletes them
+      match /notifications/{id} {
+        allow read: if isSelf(uid);
+        allow update: if isSelf(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["readAt"])
+          && request.resource.data.readAt is timestamp;
+        allow delete: if isSelf(uid);
+      }
     }
 
     //trainers: clients see only verified and active ones. Private data (email, CV) is in the private/profile document

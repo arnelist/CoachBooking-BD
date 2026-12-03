@@ -1,6 +1,6 @@
 import { useTheme } from "../context/ThemeContext";
 import { useState, useMemo } from 'react';
-import { Text, TextInput, Pressable, ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
+import { Image, Text, TextInput, Pressable, ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { auth } from '../services/firebase';
 import { authErrorMessage } from '../utils/authErrors';
@@ -36,6 +36,7 @@ export default function LoginScreen({ navigation }) {
             style={styles.container}
             behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
+            <Image source={require('../../assets/logo.png')} style={styles.logo} />
             <Text style={styles.title}>CoachBooking</Text>
 
             <TextInput
@@ -87,6 +88,7 @@ const makeStyles = (c) => StyleSheet.create({
         padding: 24, 
         gap: 12 
     },
+    logo: { width: 88, height: 88, borderRadius: 20, alignSelf: "center", marginBottom: 8 },
     title: 
     { 
         color: c.text,

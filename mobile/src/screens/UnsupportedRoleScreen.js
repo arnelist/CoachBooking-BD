@@ -1,8 +1,7 @@
 import { useTheme } from "../context/ThemeContext";
 import { useMemo } from "react";
 import { View, Text, Button, StyleSheet } from "react-native";
-import { signOut } from "firebase/auth";
-import { auth } from "../services/firebase";
+import { logOut } from "../services/auth";
 
 export default function UnsupportedRoleScreen() {
     const { colors } = useTheme();
@@ -10,7 +9,7 @@ export default function UnsupportedRoleScreen() {
   return (
     <View style={styles.container}>
       <Text style={styles.text}>Unsupported Role</Text>
-      <Button title="Log out" onPress={() => signOut(auth)} />
+      <Button title="Log out" onPress={() => logOut()} />
     </View>
   );
 }

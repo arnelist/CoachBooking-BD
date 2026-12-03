@@ -8,7 +8,8 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.coachbooking.app"
     },
     "android": {
       "adaptiveIcon": {
@@ -16,10 +17,22 @@
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
-      }
+      },
+      "package": "com.coachbooking.app",
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ],
+      "googleServicesFile": "./google-services.json"
     },
     "plugins": [
-      ["@stripe/stripe-react-native", { "enableGooglePay": false }],
+      [
+        "@stripe/stripe-react-native",
+        {
+          "enableGooglePay": false
+        }
+      ],
       [
         "expo-image-picker",
         {
@@ -32,7 +45,20 @@
         {
           "locationWhenInUsePermission": "CoachBooking needs access to your location to confirm you are at the location to check in."
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#2563eb"
+        }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "b4fca39b-51d6-4444-ac21-a13ddc4444aa"
+      }
+    },
+    "owner": "arnelis.t"
   }
 }

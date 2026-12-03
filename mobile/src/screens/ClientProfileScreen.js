@@ -2,14 +2,15 @@ import ListItem from "../components/ListItem";
 import { useTheme } from "../context/ThemeContext";
 import { useMemo } from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
-import { signOut } from "firebase/auth";
-import { auth } from "../services/firebase";
 import { useAuth } from "../context/AuthContext";
+import { logOut } from "../services/auth";
+import { useNotifications } from "../hooks/useNotifications";
 
 export default function ClientProfileScreen({ navigation }) {
     const { colors } = useTheme();
     const styles = useMemo(() => makeStyles(colors), [colors]);
-    const { profile } = useAuth();
+    const { user, profile } = useAuth();
+    const { unreadCount } = useNotifications(user.uid);
 
     return (
         <View style={styles.container}>
@@ -18,9 +19,10 @@ export default function ClientProfileScreen({ navigation }) {
         </Text>
         <Text style={styles.muted}>{profile.email}</Text>
 
+        <ListItem title="Notifications" subtitle="Reservations, messages and reminders" meta={unreadCount > 0 ? String(unreadCount) : undefined} onPress={() => navigation.navigate("Notifications")} />
         <ListItem title="Settings" subtitle="Appearance and password" onPress={() => navigation.navigate("Settings")} />
 
-        <Pressable style={styles.button} onPress={() => signOut(auth)}>
+        <Pressable style={styles.button} onPress={() => logOut()}>
             <Text style={styles.buttonText}>Log out</Text>
         </Pressable>
         </View>

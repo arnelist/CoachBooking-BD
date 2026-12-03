@@ -10,6 +10,7 @@ import TrainerCheckInScreen from "../screens/TrainerCheckInScreen";
 import MessagesStack from "./MessagesStack";
 import { useAuth } from "../context/AuthContext";
 import { useConversations } from "../hooks/useConversations";
+import { useNotifications } from "../hooks/useNotifications";
 import { useTheme } from "../context/ThemeContext";
 
 const Tab = createBottomTabNavigator();
@@ -54,6 +55,7 @@ export default function TrainerTabs() {
     const { colors } = useTheme();
     const { user, profile } = useAuth();
     const { unreadTotal } = useConversations(user.uid, profile.role);
+    const { unreadCount } = useNotifications(user.uid);
 
     return (
         <Tab.Navigator
@@ -72,7 +74,7 @@ export default function TrainerTabs() {
                 component={MessagesStack}
                 options={{ headerShown: false, tabBarBadge: unreadTotal > 0 ? unreadTotal : undefined }}
             />
-            <Tab.Screen name="Profile" component={TrainerProfileStack} options={{ headerShown: false }} />
+            <Tab.Screen name="Profile" component={TrainerProfileStack} options={{ headerShown: false, tabBarBadge: unreadCount > 0 ? unreadCount : undefined }} />
         </Tab.Navigator>
     );
 }

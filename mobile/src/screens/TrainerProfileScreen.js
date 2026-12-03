@@ -2,16 +2,18 @@ import ListItem from "../components/ListItem";
 import { useTheme } from "../context/ThemeContext";
 import { useEffect, useState, useMemo } from "react";
 import { View, Text, Pressable, ScrollView, StyleSheet } from "react-native";
-import { signOut } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
-import { auth, db } from "../services/firebase";
+import { db } from "../services/firebase";
 import { useAuth } from "../context/AuthContext";
 import { formatPrice } from "../utils/price";
+import { logOut } from "../services/auth";
+import { useNotifications } from "../hooks/useNotifications";
 
 export default function TrainerProfileScreen({ navigation }) {
     const { colors } = useTheme();
     const styles = useMemo(() => makeStyles(colors), [colors]);
-    const { trainer, profile } = useAuth();
+    const { user, trainer, profile } = useAuth();
+    const { unreadCount } = useNotifications(user.uid);
     const [locationName, setLocationName] = useState("...");
 
     useEffect(() => {
@@ -37,10 +39,11 @@ export default function TrainerProfileScreen({ navigation }) {
 
             <Text style={styles.muted}>Your name and location can only be updated by the administrator.</Text>
 
+            <ListItem title="Notifications" subtitle="Reservations, messages and reminders" meta={unreadCount > 0 ? String(unreadCount) : undefined} onPress={() => navigation.navigate("Notifications")} />
             <ListItem title="Edit profile" subtitle="Specialization, education, about, hourly rate" onPress={() => navigation.navigate("EditProfile")} />
             <ListItem title="Settings" subtitle="Appearance and password" onPress={() => navigation.navigate("Settings")} />
 
-            <Pressable style={styles.button} onPress={() => signOut(auth)}>
+            <Pressable style={styles.button} onPress={() => logOut()}>
                 <Text style={styles.buttonText}>Log out</Text>
             </Pressable>
         </ScrollView>

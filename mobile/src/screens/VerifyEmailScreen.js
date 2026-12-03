@@ -1,7 +1,8 @@
 import { useTheme } from "../context/ThemeContext";
 import { useEffect, useState, useMemo } from 'react';
 import { View, Text, Pressable, ActivityIndicator, StyleSheet } from 'react-native';
-import { signOut, sendEmailVerification } from 'firebase/auth';
+import { sendEmailVerification } from 'firebase/auth';
+import { logOut } from '../services/auth';
 import { auth } from '../services/firebase';
 import { useAuth } from '../context/AuthContext';
 import { authErrorMessage } from '../utils/authErrors';
@@ -64,7 +65,7 @@ export default function VerifyEmailScreen() {
             <Pressable style={[styles.outline, cooldown > 0 && styles.disabled]} onPress={handleResend} disabled={cooldown > 0}>
                 <Text style={styles.outlineText}>{cooldown > 0 ? `Resend in ${cooldown} s` : 'Resend email'}</Text>
             </Pressable>
-            <Pressable onPress={() => signOut(auth)}>
+            <Pressable onPress={() => logOut()}>
                 <Text style={styles.link}>Log out</Text>
             </Pressable>
         </View>

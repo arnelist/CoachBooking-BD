@@ -75,6 +75,7 @@ async function seed() {
             unreadClient: 2, unreadTrainer: 1,
         });
         await setDoc(doc(db, "conversations", "R1", "messages", "M1"), { senderId: "clientA", text: "Hi", imagePath: null, createdAt: ts(now) });
+        await setDoc(doc(db, "users", "clientA", "notifications", "N1"), { kind: "test", title: "T", body: "B", data: {}, readAt: null, createdAt: ts(now), deleteAt: ts(now + 30 * 24 * HOUR) });
     });
 }
 
@@ -194,6 +195,25 @@ const cases = [
     ["Non-participant writes a message directly", "deny", (db) => addDoc(collection(db, "conversations", "R1", "messages"), { senderId: "clientB", text: "Hello", imagePath: null, createdAt: serverTimestamp() }), "clientB"],
     ["Participant edits a message", "deny", (db) => updateDoc(doc(db, "conversations", "R1", "messages", "M1"), { text: "Edited" }), "clientA"],
     ["Participant deletes a message", "deny", (db) => deleteDoc(doc(db, "conversations", "R1", "messages", "M1")), "clientA"],
+
+    //In-app notifications (written only by the server)
+    ["Owner reads own notification", "allow", (db) => getDoc(doc(db, "users", "clientA", "notifications", "N1")), "clientA"],
+    ["Owner queries own notifications", "allow", (db) => getDocs(collection(db, "users", "clientA", "notifications")), "clientA"],
+    ["Other user reads a notification", "deny", (db) => getDoc(doc(db, "users", "clientA", "notifications", "N1")), "clientB"],
+    ["Admin reads a notification", "deny", (db) => getDoc(doc(db, "users", "clientA", "notifications", "N1")), "admin"],
+    ["Owner marks a notification as read", "allow", (db) => updateDoc(doc(db, "users", "clientA", "notifications", "N1"), { readAt: serverTimestamp() }), "clientA"],
+    ["Owner sets readAt to a non-timestamp", "deny", (db) => updateDoc(doc(db, "users", "clientA", "notifications", "N1"), { readAt: true }), "clientA"],
+    ["Owner edits a notification text", "deny", (db) => updateDoc(doc(db, "users", "clientA", "notifications", "N1"), { title: "Hacked" }), "clientA"],
+    ["Owner deletes a notification", "allow", (db) => deleteDoc(doc(db, "users", "clientA", "notifications", "N1")), "clientA"],
+    ["Other user deletes a notification", "deny", (db) => deleteDoc(doc(db, "users", "clientA", "notifications", "N1")), "clientB"],
+    ["Owner creates a notification", "deny", (db) => setDoc(doc(db, "users", "clientA", "notifications", "N2"), { kind: "test", title: "T", body: "B", data: {}, readAt: null }), "clientA"],
+
+    //Push preferences
+    ["Owner switches a push kind off", "allow", (db) => updateDoc(doc(db, "users", "clientA"), { "pushPrefs.message": false, updatedAt: serverTimestamp() }), "clientA"],
+    ["Owner sets an unknown push kind", "deny", (db) => updateDoc(doc(db, "users", "clientA"), { "pushPrefs.spam": false }), "clientA"],
+    ["Owner sets a push kind to a non-boolean", "deny", (db) => updateDoc(doc(db, "users", "clientA"), { "pushPrefs.message": "no" }), "clientA"],
+    ["Admin changes another user's push preferences", "deny", (db) => updateDoc(doc(db, "users", "clientA"), { "pushPrefs.message": false }), "admin"],
+    ["Admin still edits a user's name", "allow", (db) => updateDoc(doc(db, "users", "clientA"), { firstName: "Renamed" }), "admin"],
 
     //Not signed in
     ["Guest reads active location", "allow", (db) => getDoc(doc(db, "locations", "L1")), null],

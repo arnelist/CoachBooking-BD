@@ -42,6 +42,28 @@ const MAX_GPS_ACCURACY_METERS = 100;
 const MIN_RATE_CENTS = 100;
 const MAX_RATE_CENTS = 100000;
 
+//Push notifications (Expo Push Service)
+const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
+const EXPO_PUSH_BATCH = 100;
+const MAX_DEVICES_PER_USER = 5;
+const EXPO_TOKEN_PATTERN = /^Expo(nent)?PushToken\[[A-Za-z0-9_-]+\]$/;
+
+//In-app notifications are deleted by a Firestore TTL policy after this many days
+const NOTIFICATION_TTL_DAYS = 30;
+
+//Hours before the start, and how wide the window is. The job runs every 15 min, the window is twice that
+const REMINDERS = [
+    { hours: 24, text: "tomorrow" },
+    { hours: 2, text: "in 2 hours" },
+];
+const REMINDER_WINDOW_MINUTES = 30;
+
+//Push receipts: Expo answers a few minutes after the push, tickets are kept until then
+const EXPO_RECEIPTS_URL = "https://exp.host/--/api/v2/push/getReceipts";
+const RECEIPT_DELAY_MINUTES = 15;
+//A phone that has not opened the app for this long is forgotten (Firestore TTL on devices.deleteAt)
+const DEVICE_TTL_DAYS = 60;
+
 module.exports = {
     db,
     STRIPE_SECRET_KEY,
@@ -66,4 +88,14 @@ module.exports = {
     MAX_GPS_ACCURACY_METERS,
     MIN_RATE_CENTS,
     MAX_RATE_CENTS,
+    EXPO_PUSH_URL,
+    EXPO_PUSH_BATCH,
+    MAX_DEVICES_PER_USER,
+    EXPO_TOKEN_PATTERN,
+    NOTIFICATION_TTL_DAYS,
+    REMINDERS,
+    REMINDER_WINDOW_MINUTES,
+    EXPO_RECEIPTS_URL,
+    RECEIPT_DELAY_MINUTES,
+    DEVICE_TTL_DAYS,
 };

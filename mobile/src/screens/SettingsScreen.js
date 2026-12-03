@@ -1,17 +1,24 @@
 import { useMemo, useState } from "react";
-import { View, Text, Pressable, ActivityIndicator, ScrollView, Alert, StyleSheet } from "react-native";
+import { View, Text, Pressable, ActivityIndicator, ScrollView, Alert, Switch, StyleSheet } from "react-native";
 import { sendPasswordResetEmail } from "firebase/auth";
 import { auth } from "../services/firebase";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import { authErrorMessage } from "../utils/authErrors";
 import ThemeSelector from "../components/ThemeSelector";
+import { setPushPref } from "../services/notifications";
 
-//Settings of both roles: appearance and security (account deletion and data export come with B6)
+//Settings of both roles: appearance, notifications and security (account deletion and data export come with B6)
+const PUSH_KINDS = [
+    { kind: "message", label: "Messages" },
+    { kind: "reservation", label: "Reservation updates" },
+    { kind: "reminder", label: "Training reminders" },
+];
+
 export default function SettingsScreen() {
     const { colors } = useTheme();
     const styles = useMemo(() => makeStyles(colors), [colors]);
-    const { profile } = useAuth();
+    const { user, profile } = useAuth();
     const [sending, setSending] = useState(false);
     const [message, setMessage] = useState("");
 
@@ -43,6 +50,21 @@ export default function SettingsScreen() {
             </View>
 
             <View style={styles.card}>
+                <Text style={styles.sectionTitle}>Notifications</Text>
+                <Text style={styles.muted}>Switched off notifications are still saved in your Notifications list.</Text>
+                {PUSH_KINDS.map(({ kind, label }) => (
+                    <View key={kind} style={styles.row}>
+                        <Text style={styles.rowLabel}>{label}</Text>
+                        <Switch
+                            value={profile.pushPrefs?.[kind] !== false}
+                            onValueChange={(on) =>
+                                setPushPref(user.uid, kind, on).catch(() => Alert.alert("Error", "Could not save the setting."))}
+                        />
+                    </View>
+                ))}
+            </View>
+
+            <View style={styles.card}>
                 <Text style={styles.sectionTitle}>Security</Text>
                 <Pressable style={styles.button} onPress={confirmPasswordChange} disabled={sending}>
                     {sending
@@ -67,6 +89,8 @@ const makeStyles = (c) => StyleSheet.create({
     },
     sectionTitle: { fontSize: 16, fontWeight: "700", color: c.text },
     muted: { color: c.textMuted },
+    row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+    rowLabel: { color: c.text, fontSize: 16 },
     button: {
         padding: 14,
         borderRadius: 8,

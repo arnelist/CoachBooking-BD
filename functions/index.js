@@ -11,4 +11,6 @@ module.exports = {
     ...require("./auth"),
     ...require("./timeslots"),
     ...require("./trainers"),
+    ...require("./notifications"),
+    ...require("./triggers"),
 };

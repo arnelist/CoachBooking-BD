@@ -4,6 +4,7 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import { auth, db } from '../services/firebase';
 import {httpsCallable} from "firebase/functions"
 import { functions } from '../services/firebase';
+import { registerForPush } from '../services/notifications';
 
 const AuthContext = createContext(null);
 
@@ -95,6 +96,12 @@ export function AuthProvider({ children }) {
             }
         );
     }, [user, isTrainer]);
+
+    //Register this phone for push once the account is ready
+    useEffect(() => {
+        if (!user || !profile || !emailVerified) return;
+        registerForPush().catch((e) => console.warn("Push registration failed:", e.message));
+    }, [user?.uid, profile?.role, emailVerified]);
 
     return (
         <AuthContext.Provider value={{ user, profile, trainer, emailVerified, refreshEmailVerified }}>

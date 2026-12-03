@@ -11,6 +11,7 @@ import ClientCheckInScreen from "../screens/ClientCheckInScreen";
 import MessagesStack from "./MessagesStack";
 import { useAuth } from "../context/AuthContext";
 import { useConversations } from "../hooks/useConversations";
+import { useNotifications } from "../hooks/useNotifications";
 import { useTheme } from "../context/ThemeContext";
 
 const Tab = createBottomTabNavigator();
@@ -72,6 +73,7 @@ export default function ClientTabs() {
     const { colors } = useTheme();
     const { user, profile } = useAuth();
     const { unreadTotal } = useConversations(user.uid, profile.role);
+    const { unreadCount } = useNotifications(user.uid);
 
     return (
         <Tab.Navigator
@@ -101,7 +103,7 @@ export default function ClientTabs() {
             <Tab.Screen
                 name="Profile"
                 component={ClientProfileStack}
-                options={{ headerShown: false }}
+                options={{ headerShown: false, tabBarBadge: unreadCount > 0 ? unreadCount : undefined }}
             />
         </Tab.Navigator>
     );

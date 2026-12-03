@@ -1,9 +1,8 @@
 import { useTheme } from "../context/ThemeContext";
 import { useMemo } from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
-import { signOut } from "firebase/auth";
-import { auth } from "../services/firebase";
 import { useAuth } from "../context/AuthContext";
+import { logOut } from "../services/auth";
 
 export default function TrainerStatusScreen() {
     const { colors } = useTheme();
@@ -31,7 +30,7 @@ export default function TrainerStatusScreen() {
     <View style={styles.container}>
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.message}>{message}</Text>
-      <Pressable style={styles.button} onPress={() => signOut(auth)}>
+      <Pressable style={styles.button} onPress={() => logOut()}>
         <Text style={styles.buttonText}>Log Out</Text>
       </Pressable>
     </View>

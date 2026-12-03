@@ -1,9 +1,8 @@
 import { useTheme } from "../context/ThemeContext";
 import { useMemo } from "react";
 import { View, ActivityIndicator, Button, StyleSheet } from "react-native";
-import { signOut } from "firebase/auth";
-import { auth } from "../services/firebase";
 import { useAuth } from "../context/AuthContext";
+import { logOut } from "../services/auth";
 
 export default function LoadingScreen() {
     const { colors } = useTheme();
@@ -12,7 +11,7 @@ export default function LoadingScreen() {
   return (
     <View style={styles.container}>
       <ActivityIndicator size="large" />
-      {user && <Button title="Log out" onPress={() => signOut(auth)} />}
+      {user && <Button title="Log out" onPress={() => logOut()} />}
     </View>
   );
 }

@@ -14,6 +14,8 @@ import ForgotPasswordScreen from '../screens/ForgotPasswordScreen';
 import TrainerTabs from './TrainerTabs';
 import { DefaultTheme, DarkTheme } from "@react-navigation/native";
 import { useTheme } from "../context/ThemeContext";
+import { navigationRef } from "./navigationRef";
+import { usePushTaps } from "../hooks/usePushTaps";
 
 const Stack = createNativeStackNavigator();
 
@@ -34,6 +36,7 @@ function getMode({ user, profile, trainer, emailVerified }) {
 
 export default function RootNavigator() {
     const mode = getMode(useAuth());
+    usePushTaps(mode === "client" || mode === "trainer");
     const { colors, isDark } = useTheme();
     const baseTheme = isDark ? DarkTheme : DefaultTheme;
     const navTheme = {
@@ -49,7 +52,7 @@ export default function RootNavigator() {
     };
 
     return (
-        <NavigationContainer theme={navTheme}>
+        <NavigationContainer ref={navigationRef} theme={navTheme}>
             <Stack.Navigator screenOptions={{ headerShown: false }}>
                 {mode === "loading" && (
                     <Stack.Screen name="Loading" component={LoadingScreen} />
