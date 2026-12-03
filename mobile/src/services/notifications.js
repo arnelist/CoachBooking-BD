@@ -62,3 +62,7 @@ export function openNotification(data) {
 //Switches one kind of push on or off. The notification still appears in the inbox, only the push is skipped
 export const setPushPref = (uid, kind, enabled) =>
     updateDoc(doc(db, "users", uid), { [`pushPrefs.${kind}`]: enabled, updatedAt: serverTimestamp() });
+
+//Switches the email notifications on or off (the choice covers all kinds of email)
+export const setEmailPref = (uid, enabled) =>
+    updateDoc(doc(db, "users", uid), { emailNotifications: enabled, updatedAt: serverTimestamp() });

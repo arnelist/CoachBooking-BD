@@ -4,7 +4,9 @@ const { initializeApp } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
 
 initializeApp();
-setGlobalOptions({ region: "europe-central2", maxInstances: 10 });
+//App Check rejects calls from anything except the real app. Switch on with ENFORCE_APP_CHECK=true in
+//functions/.env, only after the app sends App Check tokens (otherwise every call fails)
+setGlobalOptions({ region: "europe-central2", maxInstances: 10, enforceAppCheck: process.env.ENFORCE_APP_CHECK === "true" });
 
 const db = getFirestore();
 
@@ -53,7 +55,7 @@ const NOTIFICATION_TTL_DAYS = 30;
 
 //Hours before the start, and how wide the window is. The job runs every 15 min, the window is twice that
 const REMINDERS = [
-    { hours: 24, text: "tomorrow" },
+    { hours: 24, text: "tomorrow", email: true },
     { hours: 2, text: "in 2 hours" },
 ];
 const REMINDER_WINDOW_MINUTES = 30;
@@ -61,8 +63,21 @@ const REMINDER_WINDOW_MINUTES = 30;
 //Push receipts: Expo answers a few minutes after the push, tickets are kept until then
 const EXPO_RECEIPTS_URL = "https://exp.host/--/api/v2/push/getReceipts";
 const RECEIPT_DELAY_MINUTES = 15;
+
 //A phone that has not opened the app for this long is forgotten (Firestore TTL on devices.deleteAt)
 const DEVICE_TTL_DAYS = 60;
+
+//Calls allowed per user in a time window (see lib/rateLimit.js). Check-in is strict, because codes could be guessed
+const RATE_LIMITS = {
+    sendMessage: { max: 30, seconds: 60 },
+    createReservation: { max: 10, seconds: 600 },
+    createTimeslot: { max: 60, seconds: 600 },
+    checkIn: { max: 10, seconds: 600 },
+    registerPushToken: { max: 10, seconds: 3600 },
+};
+
+const GMAIL_USER = defineSecret("GMAIL_USER");
+const GMAIL_APP_PASSWORD = defineSecret("GMAIL_APP_PASSWORD");
 
 module.exports = {
     db,
@@ -98,4 +113,7 @@ module.exports = {
     EXPO_RECEIPTS_URL,
     RECEIPT_DELAY_MINUTES,
     DEVICE_TTL_DAYS,
+    RATE_LIMITS,
+    GMAIL_USER,
+    GMAIL_APP_PASSWORD,
 };

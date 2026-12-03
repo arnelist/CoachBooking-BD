@@ -3,6 +3,7 @@ const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { FieldValue, Timestamp } = require("firebase-admin/firestore");
 const { db, EXPO_TOKEN_PATTERN, MAX_DEVICES_PER_USER, DEVICE_TTL_DAYS } = require("./lib/config");
 const { deleteDocs } = require("./lib/helpers");
+const { enforceRateLimit } = require("./lib/rateLimit");
 
 //The document ID is a hash of the token, so registering the same phone twice only refreshes it
 const deviceId = (token) => 
@@ -20,6 +21,7 @@ function requireToken(request) {
 exports.registerPushToken = onCall(async (request) => {
     const token = requireToken(request);
     const uid = request.auth.uid;
+    await enforceRateLimit(uid, "registerPushToken");
     const platform = request.data?.platform === "ios" ? "ios" : "android";
 
     //Phone that another acc used before must stop notifying that acc

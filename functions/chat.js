@@ -4,6 +4,7 @@ const { getStorage } = require("firebase-admin/storage");
 const { db, PREVIEW_LENGTH, MAX_MESSAGE_LENGTH, MESSAGE_ID_PATTERN } = require("./lib/config");
 const { isChatOpen, requireVerifiedEmail } = require("./lib/helpers");
 const { notify } = require("./lib/notify");
+const { enforceRateLimit } = require("./lib/rateLimit");
 
 //Chat of one reservation, between its client and trainer. The conversation ID is the reservation ID
 //A new conversation needs an active paid reservation. An existing one stays readable (history)
@@ -62,6 +63,7 @@ exports.sendMessage = onCall(async (request) => {
     if (!request.auth) throw new HttpsError("unauthenticated", "Please log in again.");
     requireVerifiedEmail(request);    
     const uid = request.auth.uid;
+    await enforceRateLimit(uid, "sendMessage");
 
     const { conversationId, messageId } = request.data ?? {};
     if (typeof conversationId !== "string" || conversationId === "") {

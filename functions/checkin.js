@@ -3,6 +3,7 @@ const { FieldValue } = require("firebase-admin/firestore");
 const crypto = require("crypto");
 const { db, CHECKIN_SECRET, MAX_GPS_ACCURACY_METERS } = require("./lib/config");
 const { todayInVilnius, checkInSignature, distanceMeters } = require("./lib/helpers");
+const { enforceRateLimit } = require("./lib/rateLimit");
 
 //Trainer shows QR code for today's confirmed reservation
 exports.getCheckInCode = onCall({ secrets: [CHECKIN_SECRET] }, async (request) => {
@@ -30,6 +31,7 @@ exports.getCheckInCode = onCall({ secrets: [CHECKIN_SECRET] }, async (request) =
 //Client scans QR code
 exports.checkIn = onCall({ secrets: [CHECKIN_SECRET] }, async (request) => {
     if (!request.auth) throw new HttpsError("unauthenticated", "Please log in again.");
+    await enforceRateLimit(request.auth.uid, "checkIn");
 
     const reservationId = request.data?.reservationId;
     const code = request.data?.code;

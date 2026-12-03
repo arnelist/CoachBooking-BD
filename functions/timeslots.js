@@ -4,6 +4,7 @@ const {
     db, SLOT_DURATIONS, SLOT_STEP_MINUTES, SLOT_FIRST_START, SLOT_LAST_START, BOOKING_DAYS_AHEAD,
 } = require("./lib/config");
 const { requireRole, requireVerifiedEmail, vilniusTime } = require("./lib/helpers");
+const { enforceRateLimit } = require("./lib/rateLimit");
 
 const pad = (n) => String(n).padStart(2, "0");
 const toTime = (minutes) => `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
@@ -12,6 +13,7 @@ const toTime = (minutes) => `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60
 exports.createTimeslot = onCall(async (request) => {
     const uid = requireRole(request, "trainer", "Only trainers can create timeslots.");
     requireVerifiedEmail(request);
+    await enforceRateLimit(uid, "createTimeslot");
 
     const { date, startTime, duration } = request.data ?? {};
     if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)

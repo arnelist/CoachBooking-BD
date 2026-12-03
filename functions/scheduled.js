@@ -1,10 +1,11 @@
 const { onSchedule } = require("firebase-functions/v2/scheduler");
-const { db, STRIPE_SECRET_KEY, REMINDERS, REMINDER_WINDOW_MINUTES, EXPO_RECEIPTS_URL, RECEIPT_DELAY_MINUTES } = require("./lib/config");
+const { db, STRIPE_SECRET_KEY, REMINDERS, REMINDER_WINDOW_MINUTES, EXPO_RECEIPTS_URL, RECEIPT_DELAY_MINUTES, GMAIL_USER, GMAIL_APP_PASSWORD } = require("./lib/config");
 const { Timestamp } = require("firebase-admin/firestore");
 const { todayInVilnius, deleteDocs } = require("./lib/helpers");
 const { refundReservation } = require("./lib/payments");
 const { releaseHold } = require("./lib/holds");
 const { notify } = require("./lib/notify");
+const { sessionDetails } = require("./lib/email");
 
 //Every 5 min, free up timeslots where reservation timed out
 exports.releaseExpiredHolds = onSchedule(
@@ -51,10 +52,10 @@ exports.retryRefunds = onSchedule(
 
 //Every 15 min, remind both sides about trainings that start in about 24 h and 2 h
 exports.sendReminders = onSchedule(
-    { schedule: "every 15 minutes", timeZone: "Europe/Vilnius" },
+    { schedule: "every 15 minutes", timeZone: "Europe/Vilnius", secrets: [GMAIL_USER, GMAIL_APP_PASSWORD] },
     async () => {
         const now = Date.now();
-        for (const { hours, text } of REMINDERS) {
+        for (const { hours, text, email } of REMINDERS) {
             const to = now + hours * 3600 * 1000;
             const from = to - REMINDER_WINDOW_MINUTES * 60 * 1000;
             const snap = await db
@@ -71,7 +72,8 @@ exports.sendReminders = onSchedule(
                 //One failing notification must not stop the others
                 await Promise.all([
                     notify(r.clientId, { id, kind: "reminder", title: "Training reminder",
-                        body: `${r.trainerName}, ${text} (${r.date} ${r.startTime})`, data }),
+                        body: `${r.trainerName}, ${text} (${r.date} ${r.startTime})`, data,
+                        email: email ? { subject: "Training reminder", text: `Your training is ${text}.\n\n${sessionDetails(r)}` } : undefined }),
                     notify(r.trainerId, { id, kind: "reminder", title: "Training reminder",
                         body: `${r.clientName}, ${text} (${r.date} ${r.startTime})`, data }),
                 ]).catch((e) => console.error("Reminder failed", d.id, e));

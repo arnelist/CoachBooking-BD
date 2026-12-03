@@ -1,9 +1,14 @@
 const { onDocumentUpdated } = require("firebase-functions/v2/firestore");
-const { db } = require("./lib/config");
+const { db, GMAIL_USER, GMAIL_APP_PASSWORD } = require("./lib/config");
 const { notify } = require("./lib/notify");
+const { sessionDetails, sessionCalendar } = require("./lib/email");
+
+//Functions that send emails need the mail account
+const EMAIL_SECRETS = [GMAIL_USER, GMAIL_APP_PASSWORD];
 
 //Reservation events notify the other side. event.id makes retried events harmless
-exports.onReservationChange = onDocumentUpdated("reservations/{id}", async (event) => {
+//Emails go to the client only: confirmation (with a calendar file), cancellation by the trainer, new time
+exports.onReservationChange = onDocumentUpdated({ document: "reservations/{id}", secrets: EMAIL_SECRETS }, async (event) => {
     const before = event.data.before.data();
     const after = event.data.after.data();
     const reservationId = event.params.id;
@@ -15,6 +20,15 @@ exports.onReservationChange = onDocumentUpdated("reservations/{id}", async (even
             id: `booked_${reservationId}`, kind: "reservation",
             title: "New booking", body: `${after.clientName}, ${when}`, data,
         });
+        await notify(after.clientId, {
+            id: `confirmed_${reservationId}`, kind: "reservation",
+            title: "Booking confirmed", body: `${after.trainerName}, ${when}`, data,
+            email: {
+                subject: "Your booking is confirmed",
+                text: `Your training is booked.\n\n${sessionDetails(after)}`,
+                ics: sessionCalendar(reservationId, after),
+            },
+        });
     }
     if (before.status === "confirmed" && after.status === "cancelled") {
         const byTrainer = !!after.cancelReason;
@@ -23,12 +37,21 @@ exports.onReservationChange = onDocumentUpdated("reservations/{id}", async (even
             title: "Reservation cancelled",
             body: byTrainer ? `${after.trainerName}: ${after.cancelReason}` : `${after.clientName} cancelled ${when}`,
             data,
+            email: byTrainer ? {
+                subject: "Your training was cancelled",
+                text: `${after.trainerName} cancelled this session.\nReason: ${after.cancelReason}\nYour payment will be refunded.\n\n${sessionDetails(after)}`,
+            } : undefined,
         });
     }
     if (after.status === "confirmed" && (before.date !== after.date || before.startTime !== after.startTime)) {
         await notify(after.clientId, {
             id: `moved_${event.id}`, kind: "reservation",
             title: "Training moved", body: `${after.trainerName}: new time ${when}`, data,
+            email: {
+                subject: "Your training was moved",
+                text: `Your trainer moved the session. The new time:\n\n${sessionDetails(after)}`,
+                ics: sessionCalendar(reservationId, after),
+            },
         });
     }
 });

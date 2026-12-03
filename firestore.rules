@@ -20,10 +20,12 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(["firstName", "lastName", "email", "role", "createdAt", "updatedAt"])
         && request.resource.data.role in ["client", "trainer"]
         && request.resource.data.email == request.auth.token.email;
-      //Only the owner changes push preferences, the admin can still edit the name
+      //Only the owner changes push and email preferences, the admin can still edit the name
       allow update: if (isSelf(uid) || isAdmin())
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["firstName", "lastName", "pushPrefs", "updatedAt"])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["firstName", "lastName", "pushPrefs", "emailNotifications", "updatedAt"])
         && (!("pushPrefs" in request.resource.data.diff(resource.data).affectedKeys()) || isSelf(uid))
+        && (!("emailNotifications" in request.resource.data.diff(resource.data).affectedKeys())
+            || (isSelf(uid) && request.resource.data.emailNotifications is bool))
         && validPushPrefs();
       allow delete: if false;
       //In-app notifications are written by the server; the owner reads them, marks them as read and deletes them

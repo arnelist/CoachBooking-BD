@@ -215,6 +215,16 @@ const cases = [
     ["Admin changes another user's push preferences", "deny", (db) => updateDoc(doc(db, "users", "clientA"), { "pushPrefs.message": false }), "admin"],
     ["Admin still edits a user's name", "allow", (db) => updateDoc(doc(db, "users", "clientA"), { firstName: "Renamed" }), "admin"],
 
+    //Email preference
+    ["Owner switches emails off", "allow", (db) => updateDoc(doc(db, "users", "clientA"), { emailNotifications: false, updatedAt: serverTimestamp() }), "clientA"],
+    ["Owner sets the email preference to a non-boolean", "deny", (db) => updateDoc(doc(db, "users", "clientA"), { emailNotifications: "no" }), "clientA"],
+    ["Admin changes another user's email preference", "deny", (db) => updateDoc(doc(db, "users", "clientA"), { emailNotifications: false }), "admin"],
+
+    //Rate limit counters belong to the server only
+    ["Client reads own rate limit counter", "deny", (db) => getDoc(doc(db, "rateLimits", "clientA_sendMessage")), "clientA"],
+    ["Client resets own rate limit counter", "deny", (db) => setDoc(doc(db, "rateLimits", "clientA_sendMessage"), { count: 0 }), "clientA"],
+    ["Admin writes a rate limit counter", "deny", (db) => setDoc(doc(db, "rateLimits", "clientA_sendMessage"), { count: 0 }), "admin"],
+
     //Not signed in
     ["Guest reads active location", "allow", (db) => getDoc(doc(db, "locations", "L1")), null],
     ["Guest reads hidden location", "deny", (db) => getDoc(doc(db, "locations", "L2")), null],

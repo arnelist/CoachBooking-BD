@@ -6,7 +6,7 @@ import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import { authErrorMessage } from "../utils/authErrors";
 import ThemeSelector from "../components/ThemeSelector";
-import { setPushPref } from "../services/notifications";
+import { setPushPref, setEmailPref } from "../services/notifications";
 
 //Settings of both roles: appearance, notifications and security (account deletion and data export come with B6)
 const PUSH_KINDS = [
@@ -51,7 +51,7 @@ export default function SettingsScreen() {
 
             <View style={styles.card}>
                 <Text style={styles.sectionTitle}>Notifications</Text>
-                <Text style={styles.muted}>Switched off notifications are still saved in your Notifications list.</Text>
+                <Text style={styles.muted}>Switched off notifications are still saved in your Notifications list. Emails are sent to your verified address (booking confirmation with a calendar file, cancellations, changes and the 24 h reminder).</Text>
                 {PUSH_KINDS.map(({ kind, label }) => (
                     <View key={kind} style={styles.row}>
                         <Text style={styles.rowLabel}>{label}</Text>
@@ -62,6 +62,14 @@ export default function SettingsScreen() {
                         />
                     </View>
                 ))}
+                <View style={styles.row}>
+                    <Text style={styles.rowLabel}>Email notifications</Text>
+                    <Switch
+                        value={profile.emailNotifications !== false}
+                        onValueChange={(on) =>
+                            setEmailPref(user.uid, on).catch(() => Alert.alert("Error", "Could not save the setting."))}
+                    />
+                </View>
             </View>
 
             <View style={styles.card}>

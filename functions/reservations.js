@@ -3,11 +3,13 @@ const { FieldValue, Timestamp } = require("firebase-admin/firestore");
 const { stripe, requireRole, requireVerifiedEmail } = require("./lib/helpers");
 const { releaseHold, cancelConfirmedReservation } = require("./lib/holds");
 const { db, STRIPE_SECRET_KEY, HOLD_MINUTES, CURRENCY, CANCEL_HOURS, MIN_PAYMENT_CENTS } = require("./lib/config");
+const { enforceRateLimit } = require("./lib/rateLimit");
 
 //Once reservation starts, timeslot is blocked for others
 exports.createReservation = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (request) => {
     const uid = requireRole(request, "client", "Only clients can book trainings.");
     requireVerifiedEmail(request);
+    await enforceRateLimit(uid, "createReservation");
 
     const timeslotId = request.data?.timeslotId;
     if (typeof timeslotId !== "string" || timeslotId === "") {
