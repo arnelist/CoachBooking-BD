@@ -7,11 +7,13 @@ exports.auditTrainerChange = onDocumentUpdatedWithAuthContext("trainers/{id}", a
     if (event.authType !== "unknown" || !event.authId) return;
     const before = event.data.before.data();
     const after = event.data.after.data();
-    const details = {};
+    //Names of all changed fields; for status and active the old and new value too (they are not personal data)
+    const changed = Object.keys(after).filter((k) => k !== "updatedAt" && JSON.stringify(after[k]) !== JSON.stringify(before[k]));
+    if (changed.length === 0) return;
+    const details = { changed };
     for (const key of ["status", "active"]) {
         if (before[key] !== after[key]) details[key] = { from: before[key], to: after[key] };
     }
-    if (Object.keys(details).length === 0) return;
     await audit({
         id: event.id, actorId: event.authId, action: "trainer.update",
         targetType: "trainer", targetId: event.params.id, details,
