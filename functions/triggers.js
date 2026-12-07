@@ -39,14 +39,15 @@ exports.onReservationChange = onDocumentUpdated({ document: "reservations/{id}",
     }
     if (before.status === "confirmed" && after.status === "cancelled") {
         const byTrainer = !!after.cancelReason;
+        const by = after.cancelledBy === "admin" ? "The administrator" : after.trainerName;
         await notify(byTrainer ? after.clientId : after.trainerId, {
             id: `cancelled_${reservationId}`, kind: "reservation",
             title: "Reservation cancelled",
-            body: byTrainer ? `${after.trainerName}: ${after.cancelReason}` : `${after.clientName} cancelled ${when}`,
+            body: byTrainer ? `${by}: ${after.cancelReason}` : `${after.clientName} cancelled ${when}`,
             data,
             email: byTrainer ? {
                 subject: "Your training was cancelled",
-                text: `${after.trainerName} cancelled this session.\nReason: ${after.cancelReason}\n${after.packageId ? "Your credit will be returned." : "Your payment will be refunded."}\n\n${sessionDetails(after)}`,
+                text: `${by} cancelled this session.\nReason: ${after.cancelReason}\n${after.packageId ? "Your credit will be returned." : "Your payment will be refunded."}\n\n${sessionDetails(after)}`,
             } : undefined,
         });
     }

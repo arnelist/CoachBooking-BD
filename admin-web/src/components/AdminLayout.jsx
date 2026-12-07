@@ -1,13 +1,23 @@
 import { NavLink, Outlet } from "react-router-dom";
 import { signOut } from "firebase/auth";
-import { auth } from "../firebase";
-import { useState } from "react";
+import { auth, db } from "../firebase";
+import { useEffect, useState } from "react";
+import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { useAuth } from "../context/AuthContext";
 import { getThemeMode, setThemeMode } from "../theme";
 
 export default function AdminLayout() {
   const { admin } = useAuth();
   const [mode, setMode] = useState(getThemeMode());
+  //A click on a menu item remounts the page, so it returns to its start (details closed, filters cleared)
+  const [resetKey, setResetKey] = useState(0);
+  const [pendingTrainers, setPendingTrainers] = useState(0);
+
+  //Number of trainer applications waiting for a decision, live
+  useEffect(() => {
+    const q = query(collection(db, "trainers"), where("status", "==", "pending"));
+    return onSnapshot(q, (snap) => setPendingTrainers(snap.size), () => {});
+  }, []);
 
   function changeMode(next) {
     setMode(next);
@@ -18,9 +28,13 @@ export default function AdminLayout() {
     <div className="layout">
       <aside className="sidebar">
         <div className="sidebar-title">CoachBooking</div>
-        <NavLink to="/trainers">Trainers</NavLink>
-        <NavLink to="/locations">Locations</NavLink>
-        <NavLink to="/audit">Audit log</NavLink>
+        <NavLink to="/trainers" onClick={() => setResetKey((k) => k + 1)}>
+          Trainers
+          {pendingTrainers > 0 && <span className="nav-badge">{pendingTrainers}</span>}
+        </NavLink>
+        <NavLink to="/users" onClick={() => setResetKey((k) => k + 1)}>Users</NavLink>
+        <NavLink to="/locations" onClick={() => setResetKey((k) => k + 1)}>Locations</NavLink>
+        <NavLink to="/audit" onClick={() => setResetKey((k) => k + 1)}>Audit log</NavLink>
 
         <div className="sidebar-footer">
           <span>
@@ -43,7 +57,7 @@ export default function AdminLayout() {
       </aside>
 
       <main className="content">
-        <Outlet />
+        <Outlet key={resetKey} />
       </main>
     </div>
   );

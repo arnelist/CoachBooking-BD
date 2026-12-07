@@ -1,16 +1,14 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { FieldValue } = require("firebase-admin/firestore");
 const { getAuth } = require("firebase-admin/auth");
-const { getStorage } = require("firebase-admin/storage");
-const { db, STRIPE_SECRET_KEY, DELETED_TRAINER_NAME } = require("./lib/config");
+const { db, STRIPE_SECRET_KEY } = require("./lib/config");
 const { refundReservation } = require("./lib/payments");
-const { refundPackage } = require("./lib/packages");
-const { notify } = require("./lib/notify");
-const { releaseHold, cancelConfirmedReservation } = require("./lib/holds");
-const { deleteDocs, requireRole } = require("./lib/helpers");
+const { cancelConfirmedReservation } = require("./lib/holds");
+const { removeTrainerData } = require("./lib/trainers");
+const { requireRole } = require("./lib/helpers");
 const { audit } = require("./lib/audit");
 
-const TRAINER_REMOVED_REASON = "The trainer is no longer available.";
+const requiredText = (value, max) => typeof value === "string" && value.trim() !== "" && value.trim().length <= max;
 
 //Admin deleted trainer (includes acc and reservations)
 //Future paid reservations are refunded
@@ -23,98 +21,93 @@ exports.deleteTrainer = onCall(
             throw new HttpsError("invalid-argument", "Trainer is missing.");
         }
 
-        const trainerRef = db.doc(`trainers/${trainerId}`);
-        const userRef = db.doc(`users/${trainerId}`);
-        const [trainerSnap, userSnap] = await Promise.all([trainerRef.get(), userRef.get()]);
+        const [trainerSnap, userSnap] = await Promise.all([
+            db.doc(`trainers/${trainerId}`).get(),
+            db.doc(`users/${trainerId}`).get(),
+        ]);
         //Also works when a previous attempt deleted only part of the data
         if (!trainerSnap.exists && userSnap.data()?.role !== "trainer") {
             throw new HttpsError("not-found", "Trainer not found.");
         }
 
-        //1. No new bookings
-        if (trainerSnap.exists) {
-            await trainerRef.update({ active: false, updatedAt: FieldValue.serverTimestamp() });
-        }
-
-        const reservationsQuery = db.collection("reservations").where("trainerId", "==", trainerId);
-
-        //2. Unfinished payments are cancelled, future ones are refunded
-        const reservations = await reservationsQuery.get();
-        const now = Date.now();
-        for (const d of reservations.docs) {
-            const r = d.data();
-            try {
-                if (r.status === "pending") {
-                    await releaseHold(d.id, "cancelled");
-                } else if (r.status === "confirmed" && r.startAt.toMillis() > now) {
-                    await cancelConfirmedReservation(d.id, () => {}, { cancelReason: TRAINER_REMOVED_REASON });
-                }
-            } catch (e) {
-                //Status changed meanwhile (e.g. client cancelled himself) - nothing to do
-                if (e.code !== "failed-precondition") throw e;
-            }
-        }
-
-        //3. Data is deleted only after money is actually returned
-        const unrefunded = await reservationsQuery
-            .where("status", "==", "cancelled")
-            .where("paymentStatus", "==", "paid")
-            .get();
-        try {
-            for (const d of unrefunded.docs) await refundReservation(d.id);
-        } catch (e) {
-            console.error("Refund failed while deleting trainer", trainerId, e);
-            await audit({ actorId: adminId, action: "trainer.delete", targetType: "trainer", targetId: trainerId, outcome: "failed" });
-            throw new HttpsError(
-                "unavailable",
-                "Some payments could not be refunded. The trainer is deactivated, please try again later."
-            );
-        }
-
-        let refundedPackageCents = 0;
-        const packages = await db.collection("creditPackages")
-            .where("trainerId", "==", trainerId).where("status", "==", "active").get();
-        try {
-            for (const d of packages.docs) {
-                const amountCents = await refundPackage(d.id);
-                refundedPackageCents += amountCents;
-                if (amountCents > 0) {
-                    await notify(d.data().clientId, {
-                        id: `packagerefund_${d.id}`, kind: "reservation", title: "Credits refunded",
-                        body: `${(amountCents / 100).toFixed(2)} EUR for your unused sessions`, data: { type: "account" },
-                    });
-                }
-            }
-        } catch (e) {
-            console.error("Package refund failed while deleting trainer", trainerId, e);
-            await audit({ actorId: adminId, action: "trainer.delete", targetType: "trainer", targetId: trainerId, outcome: "failed" });
-            throw new HttpsError(
-                "unavailable",
-                "Some package payments could not be refunded. The trainer is deactivated, please try again later."
-            );
-        }
-
-        //4. Trainer data
-        await deleteDocs((await reservationsQuery.get()).docs);
-        await deleteDocs((await db.collection("timeslots").where("trainerId", "==", trainerId).get()).docs);
-        //Chat history is kept for the client (retention policy is not decided yet), only the trainer's name is removed
-        const conversations = await db.collection("conversations").where("trainerId", "==", trainerId).get();
-        const writer = db.bulkWriter();
-        conversations.docs.forEach((d) => writer.update(d.ref, { trainerName: DELETED_TRAINER_NAME }));
-        await writer.close();
-        await getStorage().bucket().file(`trainers/${trainerId}/cv.pdf`).delete({ ignoreNotFound: true });
+        const refundedPackageCents = await removeTrainerData(trainerId, { adminId, action: "trainer.delete" });
         try {
             await getAuth().deleteUser(trainerId);
         } catch (e) {
             if (e.code !== "auth/user-not-found") throw e;
         }
-        //Sub-collections are not deleted together with the parent document
-        await trainerRef.collection("private").doc("profile").delete();
-        await Promise.all([trainerRef.delete(), userRef.delete()]);
+        await userSnap.ref.delete();
 
         await audit({
             actorId: adminId, action: "trainer.delete", targetType: "trainer", targetId: trainerId,
             details: { refundedPackageCents },
+        });
+        return { ok: true };
+    }
+);
+
+//Admin changes a role: client or trainer -> admin, admin -> client.
+//A trainer loses the trainer data first (clients get their money back), the account stays
+exports.setUserRole = onCall(
+    { secrets: [STRIPE_SECRET_KEY], timeoutSeconds: 300 },
+    async (request) => {
+        const adminId = requireRole(request, "admin", "Only administrators can change roles.");
+        const { userId, role } = request.data ?? {};
+        if (typeof userId !== "string" || userId === "" || !["admin", "client"].includes(role)) {
+            throw new HttpsError("invalid-argument", "User or role is invalid.");
+        }
+        if (userId === adminId) throw new HttpsError("failed-precondition", "You cannot change your own role.");
+
+        const userRef = db.doc(`users/${userId}`);
+        const from = (await userRef.get()).data()?.role;
+        if (!from) throw new HttpsError("not-found", "User not found.");
+        if (from === role || (role === "client" && from !== "admin")) {
+            throw new HttpsError("failed-precondition", "This role change is not allowed.");
+        }
+
+        let refundedPackageCents = 0;
+        if (from === "trainer") {
+            refundedPackageCents = await removeTrainerData(userId, { adminId, action: "user.role" });
+        }
+        await userRef.update({ role, updatedAt: FieldValue.serverTimestamp() });
+        //The role is also in the login token: set it and sign the user out of old sessions
+        await getAuth().setCustomUserClaims(userId, { role });
+        await getAuth().revokeRefreshTokens(userId);
+
+        await audit({
+            actorId: adminId, action: "user.role", targetType: "user", targetId: userId,
+            details: { from, to: role, refundedPackageCents },
+        });
+        return { ok: true };
+    }
+);
+
+//Support refund: the whole payment of a reservation goes back to the client.
+//A future booking is cancelled too, so the time becomes free again
+exports.adminRefund = onCall(
+    { secrets: [STRIPE_SECRET_KEY], timeoutSeconds: 120 },
+    async (request) => {
+        const adminId = requireRole(request, "admin", "Only administrators can refund payments.");
+        const { reservationId, reason } = request.data ?? {};
+        if (typeof reservationId !== "string" || reservationId === "" || !requiredText(reason, 200)) {
+            throw new HttpsError("invalid-argument", "Reservation and reason are required.");
+        }
+
+        const reservation = (await db.doc(`reservations/${reservationId}`).get()).data();
+        if (!reservation) throw new HttpsError("not-found", "Reservation not found.");
+        if (reservation.paymentStatus !== "paid") {
+            throw new HttpsError("failed-precondition", "There is no paid amount to refund.");
+        }
+
+        if (reservation.status === "confirmed" && reservation.startAt.toMillis() > Date.now()) {
+            await cancelConfirmedReservation(reservationId, () => {}, { cancelledBy: "admin", cancelReason: reason.trim() });
+        }
+        //If Stripe failed above, the nightly retry finishes it; calling again is safe (idempotency key)
+        await refundReservation(reservationId);
+
+        await audit({
+            actorId: adminId, action: "payment.refund", targetType: "reservation", targetId: reservationId,
+            details: { reason: reason.trim() },
         });
         return { ok: true };
     }

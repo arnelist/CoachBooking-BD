@@ -79,6 +79,8 @@ h1 { font-size: 24px; margin: 0 0 20px; }
 .sidebar-title { font-size: 18px; font-weight: 700; padding: 0 12px; margin-bottom: 24px; }
 .sidebar a { color: #d1d5db; text-decoration: none; padding: 10px 12px; border-radius: 6px; }
 .sidebar a:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+.sidebar a { display: flex; align-items: center; justify-content: space-between; }
+.nav-badge { min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--danger); color: var(--on-danger); font-size: 12px; font-weight: 700; text-align: center; line-height: 20px; }
 .sidebar a.active { background: rgba(255, 255, 255, 0.15); color: #fff; font-weight: 600; }
 .sidebar-footer {
   margin-top: auto;

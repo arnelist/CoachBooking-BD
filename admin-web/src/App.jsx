@@ -5,6 +5,7 @@ import LoginPage from "./pages/LoginPage";
 import TrainersPage from "./pages/TrainersPage";
 import LocationsPage from "./pages/LocationsPage";
 import AuditPage from "./pages/AuditPage";
+import UsersPage from "./pages/UsersPage";
 
 // If logged out, redirect to login
 function RequireAdmin({ children }) {
@@ -28,6 +29,7 @@ export default function App() {
             }
           >
             <Route path="/trainers" element={<TrainersPage />} />
+            <Route path="/users" element={<UsersPage />} />
             <Route path="/locations" element={<LocationsPage />} />
             <Route path="/audit" element={<AuditPage />} />
           </Route>
