@@ -14,4 +14,5 @@ module.exports = {
     ...require("./notifications"),
     ...require("./triggers"),
     ...require("./packages"),
+    ...require("./audit"),
 };

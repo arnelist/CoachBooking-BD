@@ -26,6 +26,7 @@ export default function TrainerRegisterScreen({ navigation }) {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
+  const [email2, setEmail2] = useState('');
   const [password, setPassword] = useState('');
   const [password2, setPassword2] = useState('');
 
@@ -68,6 +69,7 @@ export default function TrainerRegisterScreen({ navigation }) {
   function validateStep(s) {
     if (s === 0) {
       if (!firstName.trim() || !lastName.trim() || !email.trim()) return 'Please fill in all fields';
+      if (email.trim().toLowerCase() !== email2.trim().toLowerCase()) return 'Email addresses do not match';
       if (password.length < 6) return 'Password must be at least 6 characters long';
       if (password !== password2) return 'Passwords do not match';
     }
@@ -212,6 +214,16 @@ export default function TrainerRegisterScreen({ navigation }) {
                   placeholder="example@email.com"
                   value={email}
                   onChangeText={setEmail}
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  autoComplete="email"
+              />
+              <TextInput
+                  placeholderTextColor={colors.textFaint}
+                  style={styles.input}
+                  placeholder="Confirm email..."
+                  value={email2}
+                  onChangeText={setEmail2}
                   autoCapitalize="none"
                   keyboardType="email-address"
                   autoComplete="email"

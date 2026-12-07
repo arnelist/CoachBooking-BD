@@ -20,6 +20,7 @@ export default function AdminLayout() {
         <div className="sidebar-title">CoachBooking</div>
         <NavLink to="/trainers">Trainers</NavLink>
         <NavLink to="/locations">Locations</NavLink>
+        <NavLink to="/audit">Audit log</NavLink>
 
         <div className="sidebar-footer">
           <span>

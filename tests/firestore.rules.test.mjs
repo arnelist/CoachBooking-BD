@@ -69,6 +69,7 @@ async function seed() {
         await setDoc(doc(db, "payments", "P1"), { reservationId: "R1", status: "succeeded" });
         await setDoc(doc(db, "creditPackages", "K1"), { clientId: "clientA", trainerId: "trainerT", status: "active", credits: { "60": 10 } });
         await setDoc(doc(db, "creditLedger", "grant_K1"), { packageId: "K1", clientId: "clientA", trainerId: "trainerT", type: "granted" });
+        await setDoc(doc(db, "auditLog", "L1"), { actorId: "admin", action: "trainer.update", targetType: "trainer", targetId: "trainerT", outcome: "success" });
 
         await setDoc(doc(db, "conversations", "R1"), {
             reservationId: "R1", clientId: "clientA", trainerId: "trainerT", clientName: "C A", trainerName: "T T",
@@ -238,6 +239,10 @@ const cases = [
     ["Client reads own ledger entry", "allow", (db) => getDoc(doc(db, "creditLedger", "grant_K1")), "clientA"],
     ["Trainer reads the ledger", "deny", (db) => getDoc(doc(db, "creditLedger", "grant_K1")), "trainerT"],
     ["Client edits the ledger", "deny", (db) => updateDoc(doc(db, "creditLedger", "grant_K1"), { type: "returned" }), "clientA"],
+    ["Admin reads the audit log", "allow", (db) => getDoc(doc(db, "auditLog", "L1")), "admin"],
+    ["Trainer reads the audit log", "deny", (db) => getDoc(doc(db, "auditLog", "L1")), "trainerT"],
+    ["Admin edits the audit log", "deny", (db) => updateDoc(doc(db, "auditLog", "L1"), { outcome: "failed" }), "admin"],
+    ["Admin deletes an audit log entry", "deny", (db) => deleteDoc(doc(db, "auditLog", "L1")), "admin"],
 
     //Not signed in
     ["Guest reads active location", "allow", (db) => getDoc(doc(db, "locations", "L1")), null],

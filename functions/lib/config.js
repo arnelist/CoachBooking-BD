@@ -96,6 +96,8 @@ const CUSTOM_BUNDLE_MAX_SESSIONS = 40;
 const CUSTOM_BUNDLE_DISCOUNTS = [{ min: 20, percent: 20 }, { min: 10, percent: 15 }, { min: 5, percent: 10 }];
 const PACKAGE_PENDING_MINUTES = 60; //an unpaid package is cancelled after this long
 
+const AUDIT_KEEP_DAYS = 365;
+
 module.exports = {
     db,
     STRIPE_SECRET_KEY,
@@ -144,4 +146,5 @@ module.exports = {
     PACKAGE_PENDING_MINUTES,
     CUSTOM_BUNDLE_MAX_SESSIONS,
     CUSTOM_BUNDLE_DISCOUNTS,
+    AUDIT_KEEP_DAYS,
 };

@@ -4,6 +4,7 @@ import AdminLayout from "./components/AdminLayout";
 import LoginPage from "./pages/LoginPage";
 import TrainersPage from "./pages/TrainersPage";
 import LocationsPage from "./pages/LocationsPage";
+import AuditPage from "./pages/AuditPage";
 
 // If logged out, redirect to login
 function RequireAdmin({ children }) {
@@ -28,6 +29,7 @@ export default function App() {
           >
             <Route path="/trainers" element={<TrainersPage />} />
             <Route path="/locations" element={<LocationsPage />} />
+            <Route path="/audit" element={<AuditPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/trainers" replace />} />
         </Routes>

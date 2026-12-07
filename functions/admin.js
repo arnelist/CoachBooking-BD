@@ -8,6 +8,7 @@ const { refundPackage } = require("./lib/packages");
 const { notify } = require("./lib/notify");
 const { releaseHold, cancelConfirmedReservation } = require("./lib/holds");
 const { deleteDocs, requireRole } = require("./lib/helpers");
+const { audit } = require("./lib/audit");
 
 const TRAINER_REMOVED_REASON = "The trainer is no longer available.";
 
@@ -16,8 +17,7 @@ const TRAINER_REMOVED_REASON = "The trainer is no longer available.";
 exports.deleteTrainer = onCall(
     { secrets: [STRIPE_SECRET_KEY], timeoutSeconds: 300 },
     async (request) => {
-        requireRole(request, "admin", "Only administrators can delete trainers.");
-
+        const adminId = requireRole(request, "admin", "Only administrators can delete trainers.");
         const trainerId = request.data?.trainerId;
         if (typeof trainerId !== "string" || trainerId === "") {
             throw new HttpsError("invalid-argument", "Trainer is missing.");
@@ -64,18 +64,20 @@ exports.deleteTrainer = onCall(
             for (const d of unrefunded.docs) await refundReservation(d.id);
         } catch (e) {
             console.error("Refund failed while deleting trainer", trainerId, e);
+            await audit({ actorId: adminId, action: "trainer.delete", targetType: "trainer", targetId: trainerId, outcome: "failed" });
             throw new HttpsError(
                 "unavailable",
                 "Some payments could not be refunded. The trainer is deactivated, please try again later."
             );
         }
 
-        //3b. Unused credits are paid back as money, the client did nothing wrong. Credits of cancelled sessions are already returned
+        let refundedPackageCents = 0;
         const packages = await db.collection("creditPackages")
             .where("trainerId", "==", trainerId).where("status", "==", "active").get();
         try {
             for (const d of packages.docs) {
                 const amountCents = await refundPackage(d.id);
+                refundedPackageCents += amountCents;
                 if (amountCents > 0) {
                     await notify(d.data().clientId, {
                         id: `packagerefund_${d.id}`, kind: "reservation", title: "Credits refunded",
@@ -85,6 +87,7 @@ exports.deleteTrainer = onCall(
             }
         } catch (e) {
             console.error("Package refund failed while deleting trainer", trainerId, e);
+            await audit({ actorId: adminId, action: "trainer.delete", targetType: "trainer", targetId: trainerId, outcome: "failed" });
             throw new HttpsError(
                 "unavailable",
                 "Some package payments could not be refunded. The trainer is deactivated, please try again later."
@@ -108,6 +111,11 @@ exports.deleteTrainer = onCall(
         //Sub-collections are not deleted together with the parent document
         await trainerRef.collection("private").doc("profile").delete();
         await Promise.all([trainerRef.delete(), userRef.delete()]);
+
+        await audit({
+            actorId: adminId, action: "trainer.delete", targetType: "trainer", targetId: trainerId,
+            details: { refundedPackageCents },
+        });
         return { ok: true };
     }
 );

@@ -33,8 +33,9 @@ export function AuthProvider({ children }) {
     //After user opened link in email: reload user and refresh token (server reads email_verified)
     async function refreshEmailVerified() {
         await auth.currentUser.reload();
+        if (!auth.currentUser.emailVerified) return;
         await auth.currentUser.getIdToken(true);
-        setEmailVerified(auth.currentUser.emailVerified);
+        setEmailVerified(true);
     }
 
     //profile and role

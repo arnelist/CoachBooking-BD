@@ -14,6 +14,7 @@ export default function RegisterScreen({ navigation }) {
     const [firstName, setFirstName] = useState('');
     const [lastName, setLastName] = useState('');
     const [email, setEmail] = useState('');
+    const [email2, setEmail2] = useState('');
     const [password, setPassword] = useState('');
     const [password2, setPassword2] = useState('');
     const [loading, setLoading] = useState(false);
@@ -23,6 +24,10 @@ export default function RegisterScreen({ navigation }) {
         setError('');
         if (!firstName.trim() || !lastName.trim() || !email.trim()) {
             setError('Please fill in all fields');
+            return;
+        }
+        if (email.trim().toLowerCase() !== email2.trim().toLowerCase()) {
+            setError('Email addresses do not match');
             return;
         }
         if (password.length < 6) {
@@ -94,6 +99,16 @@ export default function RegisterScreen({ navigation }) {
                 placeholder="example@email.com"
                 value={email}
                 onChangeText={setEmail}
+                autoCapitalize="none"
+                keyboardType="email-address"
+                autoComplete="email"
+            />
+            <TextInput
+                placeholderTextColor={colors.textFaint}
+                style={styles.input}
+                placeholder="Confirm email..."
+                value={email2}
+                onChangeText={setEmail2}
                 autoCapitalize="none"
                 keyboardType="email-address"
                 autoComplete="email"
