@@ -15,4 +15,5 @@ module.exports = {
     ...require("./triggers"),
     ...require("./packages"),
     ...require("./audit"),
+    ...require("./support"),
 };

@@ -70,6 +70,9 @@ async function seed() {
         await setDoc(doc(db, "creditPackages", "K1"), { clientId: "clientA", trainerId: "trainerT", status: "active", credits: { "60": 10 } });
         await setDoc(doc(db, "creditLedger", "grant_K1"), { packageId: "K1", clientId: "clientA", trainerId: "trainerT", type: "granted" });
         await setDoc(doc(db, "auditLog", "L1"), { actorId: "admin", action: "trainer.update", targetType: "trainer", targetId: "trainerT", outcome: "success" });
+        await setDoc(doc(db, "tickets", "T1"), { number: 1000, userId: "clientA", category: "bug", subject: "Crash", status: "open" });
+        await setDoc(doc(db, "tickets", "T1", "ticketMessages", "TM1"), { from: "user", text: "It crashes" });
+        await setDoc(doc(db, "counters", "tickets"), { next: 1001 });
 
         await setDoc(doc(db, "conversations", "R1"), {
             reservationId: "R1", clientId: "clientA", trainerId: "trainerT", clientName: "C A", trainerName: "T T",
@@ -243,6 +246,20 @@ const cases = [
     ["Trainer reads the audit log", "deny", (db) => getDoc(doc(db, "auditLog", "L1")), "trainerT"],
     ["Admin edits the audit log", "deny", (db) => updateDoc(doc(db, "auditLog", "L1"), { outcome: "failed" }), "admin"],
     ["Admin deletes an audit log entry", "deny", (db) => deleteDoc(doc(db, "auditLog", "L1")), "admin"],
+    ["Client reads own ticket", "allow", (db) => getDoc(doc(db, "tickets", "T1")), "clientA"],
+    ["Client queries own tickets", "allow", (db) => getDocs(query(collection(db, "tickets"), where("userId", "==", "clientA"))), "clientA"],
+    ["Client reads own ticket message", "allow", (db) => getDoc(doc(db, "tickets", "T1", "ticketMessages", "TM1")), "clientA"],
+    ["Other client reads the ticket", "deny", (db) => getDoc(doc(db, "tickets", "T1")), "clientB"],
+    ["Other client reads the ticket message", "deny", (db) => getDoc(doc(db, "tickets", "T1", "ticketMessages", "TM1")), "clientB"],
+    ["Client queries all tickets", "deny", (db) => getDocs(collection(db, "tickets")), "clientA"],
+    ["Trainer reads another user's ticket", "deny", (db) => getDoc(doc(db, "tickets", "T1")), "trainerT"],
+    ["Admin reads a ticket", "allow", (db) => getDoc(doc(db, "tickets", "T1")), "admin"],
+    ["Admin reads a ticket message", "allow", (db) => getDoc(doc(db, "tickets", "T1", "ticketMessages", "TM1")), "admin"],
+    ["Client creates a ticket directly", "deny", (db) => setDoc(doc(db, "tickets", "T2"), { userId: "clientA", status: "open" }), "clientA"],
+    ["Client closes own ticket", "deny", (db) => updateDoc(doc(db, "tickets", "T1"), { status: "closed" }), "clientA"],
+    ["Client adds a ticket message directly", "deny", (db) => setDoc(doc(db, "tickets", "T1", "ticketMessages", "TM2"), { from: "admin", text: "Fixed" }), "clientA"],
+    ["Admin writes a ticket directly", "deny", (db) => updateDoc(doc(db, "tickets", "T1"), { status: "closed" }), "admin"],
+    ["Admin reads the ticket counter", "deny", (db) => getDoc(doc(db, "counters", "tickets")), "admin"],
 
     //Not signed in
     ["Guest reads active location", "allow", (db) => getDoc(doc(db, "locations", "L1")), null],

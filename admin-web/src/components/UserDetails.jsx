@@ -21,7 +21,6 @@ export default function UserDetails({ user, onClose, onChanged }) {
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
-    setReservations(null);
     const field = user.role === "trainer" ? "trainerId" : "clientId";
     getDocs(query(collection(db, "reservations"), where(field, "==", user.id)))
       .then(async (snap) => {

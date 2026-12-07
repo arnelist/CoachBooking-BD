@@ -5,6 +5,9 @@ import SettingsScreen from "../screens/SettingsScreen";
 import NotificationsScreen from "../screens/NotificationsScreen";
 import TrainerEditProfileScreen from "../screens/TrainerEditProfileScreen";
 import ClientMyPackagesScreen from "../screens/ClientMyPackagesScreen";
+import HelpScreen from "../screens/HelpScreen";
+import NewTicketScreen from "../screens/NewTicketScreen";
+import TicketScreen from "../screens/TicketScreen";
 
 const Stack = createNativeStackNavigator();
 
@@ -16,6 +19,9 @@ function createProfileStack(ProfileScreen, EditScreen, PackagesScreen) {
                 <Stack.Screen name="ProfileHome" component={ProfileScreen} options={{ title: "Profile" }} />
                 <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: "Settings" }} />
                 <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: "Notifications" }} />
+                <Stack.Screen name="Help" component={HelpScreen} options={{ title: "Help" }} />
+                <Stack.Screen name="NewTicket" component={NewTicketScreen} options={{ title: "New ticket" }} />
+                <Stack.Screen name="Ticket" component={TicketScreen} options={{ title: "Ticket" }} />
                 {EditScreen && (
                     <Stack.Screen name="EditProfile" component={EditScreen} options={{ title: "Edit Profile" }} />
                 )}

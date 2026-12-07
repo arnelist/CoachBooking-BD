@@ -75,6 +75,8 @@ const RATE_LIMITS = {
     checkIn: { max: 10, seconds: 600 },
     registerPushToken: { max: 10, seconds: 3600 },
     createPackagePurchase: { max: 10, seconds: 3600 },
+    createTicket: { max: 5, seconds: 3600 },
+    replyTicket: { max: 30, seconds: 3600 },
 };
 
 const GMAIL_USER = defineSecret("GMAIL_USER");
@@ -97,6 +99,10 @@ const CUSTOM_BUNDLE_DISCOUNTS = [{ min: 20, percent: 20 }, { min: 10, percent: 1
 const PACKAGE_PENDING_MINUTES = 60; //an unpaid package is cancelled after this long
 
 const AUDIT_KEEP_DAYS = 365;
+const TICKET_KEEP_DAYS = 365;
+
+const TICKET_CATEGORIES = ["bug", "account", "reservation", "payment", "timeslot", "suggestion", "other"];
+const TICKET_FIRST_NUMBER = 1000;
 
 module.exports = {
     db,
@@ -147,4 +153,7 @@ module.exports = {
     CUSTOM_BUNDLE_MAX_SESSIONS,
     CUSTOM_BUNDLE_DISCOUNTS,
     AUDIT_KEEP_DAYS,
+    TICKET_KEEP_DAYS,
+    TICKET_CATEGORIES,
+    TICKET_FIRST_NUMBER,
 };

@@ -80,14 +80,6 @@ export default function LocationsPage() {
     setError("");
   }
 
-  //Google Maps copies coordinates as "54.6872, 25.2797", split them into the two fields
-  function pasteCoordinates(e) {
-    const match = e.clipboardData.getData("text").match(/^\s*(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)\s*$/);
-    if (!match) return;
-    e.preventDefault();
-    setForm((f) => ({ ...f, latitude: match[1], longitude: match[2] }));
-  }
-
   //Add, edit
   async function handleSubmit(e) {
     e.preventDefault();

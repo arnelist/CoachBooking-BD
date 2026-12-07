@@ -149,6 +149,16 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    //support tickets: written only by Cloud Functions; the owner and administrators read the ticket and its messages
+    match /tickets/{id} {
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow write: if false;
+      match /ticketMessages/{messageId} {
+        allow read: if signedIn() && (get(/databases/$(database)/documents/tickets/$(id)).data.userId == request.auth.uid || isAdmin());
+        allow write: if false;
+      }
+    }
+
     //payments: written by Cloud Functions, visible to admin
     match /payments/{id} {
       allow read: if isAdmin();

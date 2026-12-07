@@ -66,6 +66,7 @@ export default function TrainerProfileScreen({ navigation }) {
             <ListItem title="Notifications" subtitle="Reservations, messages and reminders" meta={unreadCount > 0 ? String(unreadCount) : undefined} onPress={() => navigation.navigate("Notifications")} />
             <ListItem title="Edit profile" subtitle="Specialization, education, about, hourly rate" onPress={() => navigation.navigate("EditProfile")} />
             <ListItem title="Settings" subtitle="Appearance and password" onPress={() => navigation.navigate("Settings")} />
+            <ListItem title="Help" subtitle="Contact support or report a problem" onPress={() => navigation.navigate("Help")} />
 
             <Pressable style={styles.button} onPress={() => logOut()}>
                 <Text style={styles.buttonText}>Log out</Text>

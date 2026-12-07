@@ -76,7 +76,7 @@ h1 { font-size: 24px; margin: 0 0 20px; }
   flex-direction: column;
   gap: 4px;
 }
-.sidebar-title { font-size: 18px; font-weight: 700; padding: 0 12px; margin-bottom: 24px; }
+.sidebar-title { font-size: 18px; font-weight: 700; padding: 0 12px; }
 .sidebar a { color: #d1d5db; text-decoration: none; padding: 10px 12px; border-radius: 6px; }
 .sidebar a:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
 .sidebar a { display: flex; align-items: center; justify-content: space-between; }
@@ -93,6 +93,7 @@ h1 { font-size: 24px; margin: 0 0 20px; }
 }
 .content { padding: 32px; }
 .center { min-height: 100vh; display: grid; place-items: center; }
+.nav-divider { height: 1px; margin: 8px 12px; background: rgba(255, 255, 255, 0.15); }
 
 /* Cards and tables */
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 20px; }

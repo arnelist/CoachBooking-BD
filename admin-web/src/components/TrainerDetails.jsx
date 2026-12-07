@@ -37,7 +37,6 @@ export default function TrainerDetails({ trainer, locations, onClose }) {
 
     useEffect(() => {
         let cancelled = false;
-        setPrivateData(null);
         getDoc(doc(db, "trainers", trainer.id, "private", "profile"))
             .then((snap) => {
                 if (!cancelled) setPrivateData(snap.exists() ? snap.data() : {});

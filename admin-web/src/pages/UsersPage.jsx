@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { collection, getDocs, limit, orderBy, query, startAfter, where } from "firebase/firestore";
+import { collection, getDocs, limit, orderBy, query, startAfter, where, doc, getDoc } from "firebase/firestore";
 import { db } from "../firebase";
 import UserDetails from "../components/UserDetails";
 import { formatDate, getTrainerStatus } from "../utils/trainers";
+import { useSearchParams } from "react-router-dom";
 
 const PAGE_SIZE = 25;
 const ROLES = ["all", "client", "trainer", "admin"];
@@ -19,6 +20,16 @@ export default function UsersPage() {
   const [error, setError] = useState("");
   const [selectedId, setSelectedId] = useState(null);
   const [trainerStatus, setTrainerStatus] = useState({});
+  const [params, setParams] = useSearchParams();
+  const openId = params.get("open");
+  const [linked, setLinked] = useState(null);
+
+  useEffect(() => {
+    if (!openId) return;
+    getDoc(doc(db, "users", openId)).then((s) => s.exists() && setLinked({ id: s.id, ...s.data() }));
+  }, [openId]);
+
+  const selected = users.find((u) => u.id === selectedId) ?? linked;
 
   //Trainers that are not approved and active (pending, rejected, deactivated) are handled on the Trainers page
   useEffect(() => {
@@ -48,8 +59,11 @@ export default function UsersPage() {
     }
   }
 
+  //A new filter loads the first page again (load() sets the loading state first)
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     load(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [role, term]);
 
   function handleSearch(e) {
@@ -63,8 +77,6 @@ export default function UsersPage() {
     setRole("all");
   }
 
-  const selected = users.find((u) => u.id === selectedId) ?? null;
-
   return (
     <>
       <h1>Users</h1>
@@ -73,7 +85,7 @@ export default function UsersPage() {
         <UserDetails
           key={selected.id}
           user={selected}
-          onClose={() => setSelectedId(null)}
+          onClose={() => { setSelectedId(null); setLinked(null); setParams({}); }}
           onChanged={() => load(false)}
         />
       )}

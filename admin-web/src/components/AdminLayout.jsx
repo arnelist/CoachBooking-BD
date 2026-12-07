@@ -12,11 +12,17 @@ export default function AdminLayout() {
   //A click on a menu item remounts the page, so it returns to its start (details closed, filters cleared)
   const [resetKey, setResetKey] = useState(0);
   const [pendingTrainers, setPendingTrainers] = useState(0);
+  const [openTickets, setOpenTickets] = useState(0);
 
   //Number of trainer applications waiting for a decision, live
   useEffect(() => {
     const q = query(collection(db, "trainers"), where("status", "==", "pending"));
     return onSnapshot(q, (snap) => setPendingTrainers(snap.size), () => {});
+  }, []);
+
+  useEffect(() => {
+    const q = query(collection(db, "tickets"), where("status", "==", "open"));
+    return onSnapshot(q, (snap) => setOpenTickets(snap.size), () => {});
   }, []);
 
   function changeMode(next) {
@@ -28,12 +34,19 @@ export default function AdminLayout() {
     <div className="layout">
       <aside className="sidebar">
         <div className="sidebar-title">CoachBooking</div>
+        <div className="nav-divider" />
+        <NavLink to="/support" onClick={() => setResetKey((k) => k + 1)}>
+          Support
+          {openTickets > 0 && <span className="nav-badge">{openTickets}</span>}
+        </NavLink>
+        <div className="nav-divider" />
         <NavLink to="/trainers" onClick={() => setResetKey((k) => k + 1)}>
           Trainers
           {pendingTrainers > 0 && <span className="nav-badge">{pendingTrainers}</span>}
         </NavLink>
         <NavLink to="/users" onClick={() => setResetKey((k) => k + 1)}>Users</NavLink>
         <NavLink to="/locations" onClick={() => setResetKey((k) => k + 1)}>Locations</NavLink>
+        <div className="nav-divider" />
         <NavLink to="/audit" onClick={() => setResetKey((k) => k + 1)}>Audit log</NavLink>
 
         <div className="sidebar-footer">
