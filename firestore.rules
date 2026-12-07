@@ -164,5 +164,10 @@ service cloud.firestore {
       allow read: if isAdmin();
       allow write: if false;
     }
+
+    //photoAccess: written by Cloud Functions, read only by the storage rules
+    match /photoAccess/{id} {
+      allow read, write: if false;
+    }
   }
 }

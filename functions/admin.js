@@ -7,6 +7,7 @@ const { cancelConfirmedReservation } = require("./lib/holds");
 const { removeTrainerData } = require("./lib/trainers");
 const { requireRole } = require("./lib/helpers");
 const { audit } = require("./lib/audit");
+const { getStorage } = require("firebase-admin/storage");
 
 const requiredText = (value, max) => typeof value === "string" && value.trim() !== "" && value.trim().length <= max;
 
@@ -37,6 +38,7 @@ exports.deleteTrainer = onCall(
             if (e.code !== "auth/user-not-found") throw e;
         }
         await userSnap.ref.delete();
+        await getStorage().bucket().file(`avatars/${trainerId}/avatar.jpg`).delete({ ignoreNotFound: true });
 
         await audit({
             actorId: adminId, action: "trainer.delete", targetType: "trainer", targetId: trainerId,
@@ -112,3 +114,13 @@ exports.adminRefund = onCall(
         return { ok: true };
     }
 );
+
+//Moderation: the administrator removes an inappropriate profile photo
+exports.removeProfilePhoto = onCall(async (request) => {
+    const adminId = requireRole(request, "admin", "Only administrators can remove photos.");
+    const userId = request.data?.userId;
+    if (typeof userId !== "string" || userId === "") throw new HttpsError("invalid-argument", "User is missing.");
+    await getStorage().bucket().file(`avatars/${userId}/avatar.jpg`).delete({ ignoreNotFound: true });
+    await audit({ actorId: adminId, action: "photo.remove", targetType: "user", targetId: userId });
+    return { ok: true };
+});

@@ -6,6 +6,7 @@ import { useConversations } from "../hooks/useConversations";
 import { roleFields } from "../services/chat";
 import { authErrorMessage } from "../utils/authErrors";
 import { formatMessageTime } from "../utils/dates";
+import Avatar from "../components/Avatar";
 
 //Same screen for clients and trainers, the other person is picked by the user's role
 export default function ConversationsScreen({ navigation }) {
@@ -13,7 +14,7 @@ export default function ConversationsScreen({ navigation }) {
     const styles = useMemo(() => makeStyles(colors), [colors]);
     const { user, profile } = useAuth();
     const { conversations, loading, error } = useConversations(user.uid, profile.role);
-    const { unreadField, otherName } = roleFields(profile.role);
+    const { unreadField, otherName, otherIdField } = roleFields(profile.role);
 
     if (loading) {
         return (
@@ -43,6 +44,7 @@ export default function ConversationsScreen({ navigation }) {
                         style={({ pressed }) => [styles.card, pressed && styles.pressed]}
                         onPress={() => navigation.navigate("Chat", { conversationId: item.id })}
                     >
+                        <Avatar uid={item[otherIdField]} name={item[otherName]} size={44} />
                         <View style={styles.text}>
                             <Text style={styles.name}>{item[otherName]}</Text>
                             <Text style={styles.session}>

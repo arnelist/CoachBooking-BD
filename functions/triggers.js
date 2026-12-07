@@ -2,12 +2,16 @@ const { onDocumentUpdated, onDocumentCreated } = require("firebase-functions/v2/
 const { db, GMAIL_USER, GMAIL_APP_PASSWORD } = require("./lib/config");
 const { notify } = require("./lib/notify");
 const { sessionDetails, sessionCalendar } = require("./lib/email");
+const { FieldValue } = require("firebase-admin/firestore");
 
 //Functions that send emails need the mail account
 const EMAIL_SECRETS = [GMAIL_USER, GMAIL_APP_PASSWORD];
 
 //A booking was paid: the trainer learns about it, the client gets the confirmation with a calendar file
 async function notifyBooked(reservationId, r) {
+    await db.doc(`photoAccess/${r.clientId}_${r.trainerId}`).set({
+        clientId: r.clientId, trainerId: r.trainerId, createdAt: FieldValue.serverTimestamp(),
+    });
     const when = `${r.date} ${r.startTime}`;
     const data = { type: "reservation", reservationId };
     await notify(r.trainerId, {

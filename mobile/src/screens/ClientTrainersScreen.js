@@ -6,6 +6,7 @@ import { db } from "../services/firebase";
 import ListItem from "../components/ListItem";
 import { formatPrice } from "../utils/price";
 import { authErrorMessage } from "../utils/authErrors";
+import Avatar from "../components/Avatar";
 
 export default function ClientTrainersScreen({ route, navigation }) {
     const { colors } = useTheme();
@@ -59,6 +60,7 @@ export default function ClientTrainersScreen({ route, navigation }) {
                 const name = `${item.firstName} ${item.lastName}`;
                 return (
                     <ListItem
+                        left={<Avatar uid={item.id} name={name} />}
                         title={name}
                         subtitle={item.specialization}
                         meta={formatPrice(item.hourlyRateCents) + " / h"}

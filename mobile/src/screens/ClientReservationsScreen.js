@@ -12,6 +12,7 @@ import ReservationBadges from "../components/ReservationBadges";
 import { formatPrice } from "../utils/price";
 import { authErrorMessage } from "../utils/authErrors";
 import { toDateKey } from "../utils/dates";
+import Avatar from "../components/Avatar";
 
 const CANCEL_HOURS = 24;
 //Same as TRAINER_NO_SHOW_AFTER_MINUTES on the server
@@ -179,12 +180,13 @@ export default function ClientReservationsScreen({ navigation }) {
                 }
                 renderItem={({ item }) => (
                     <View style={styles.card}>
-                        <Text style={styles.title}>
-                            {item.date}, {item.startTime}–{item.endTime}
-                        </Text>
-                        <Text style={styles.subtitle}>
-                            {item.trainerName} · {item.locationName}
-                        </Text>
+                        <View style={styles.person}>
+                            <Avatar uid={item.trainerId} name={item.trainerName} size={36} />
+                            <View style={styles.personText}>
+                                <Text style={styles.title}>{item.date}, {item.startTime}–{item.endTime}</Text>
+                                <Text style={styles.subtitle}>{item.trainerName} · {item.locationName}</Text>
+                            </View>
+                        </View>
                         <ReservationBadges reservation={item} />
                         {!!item.cancelReason && (
                             <Text style={styles.subtitle}>Reason: {item.cancelReason}</Text>
@@ -308,4 +310,6 @@ const makeStyles = (c) => StyleSheet.create({
     },
     outlineText: { fontWeight: "600", color: c.text },
     disabled: { opacity: 0.4 },
+    person: { flexDirection: "row", alignItems: "center", gap: 12 }, 
+    personText: { flex: 1 }
 });

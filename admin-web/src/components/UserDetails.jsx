@@ -4,11 +4,14 @@ import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../firebase";
 import { formatPrice } from "../utils/price";
 import { formatDate } from "../utils/trainers";
+import Avatar from "./Avatar";
+import { usePhotoUrl } from "../hooks/usePhotoUrl";
 
 const setUserRoleFn = httpsCallable(functions, "setUserRole");
 const adminRefundFn = httpsCallable(functions, "adminRefund");
 const STRIPE_PAYMENT_URL = "https://dashboard.stripe.com/test/payments/";
 const SHOWN_RESERVATIONS = 30;
+const removePhotoFn = httpsCallable(functions, "removeProfilePhoto");
 
 //Support view of one user: reservations with payments, refunds and role change.
 //The admin never sees card data, only the Stripe payment ID
@@ -19,6 +22,8 @@ export default function UserDetails({ user, onClose, onChanged }) {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [reload, setReload] = useState(0);
+  const [photoVersion, setPhotoVersion] = useState(0);
+  const photoUrl = usePhotoUrl(user.id, photoVersion);
 
   useEffect(() => {
     const field = user.role === "trainer" ? "trainerId" : "clientId";
@@ -70,12 +75,21 @@ export default function UserDetails({ user, onClose, onChanged }) {
     run(() => adminRefundFn({ reservationId: r.id, reason }), "Refund issued.");
   }
 
+  function removePhoto() {
+    if (!window.confirm(`Remove ${user.firstName}'s profile photo? The user can upload a new one.`)) return;
+    run(async () => {
+      await removePhotoFn({ userId: user.id });
+      setPhotoVersion((v) => v + 1);
+    }, "Photo removed.");
+  }
+
   const canBeAdmin = user.role !== "admin";
   const canBeClient = user.role === "admin";
 
   return (
     <section className="card page-form details">
       <div className="details-header">
+        <Avatar uid={user.id} name={`${user.firstName} ${user.lastName}`} size={56} version={photoVersion} />
         <div>
           <h2>{user.firstName} {user.lastName}</h2>
           <p className="muted">{user.email}</p>
@@ -88,6 +102,13 @@ export default function UserDetails({ user, onClose, onChanged }) {
         <div><dt>Registered</dt><dd>{formatDate(user.createdAt)}</dd></div>
         <div><dt>User ID</dt><dd>{user.id}</dd></div>
       </dl>
+
+      {photoUrl && (
+        <div className="danger-zone">
+          <h3>Profile photo</h3>
+          <button className="btn btn-secondary" disabled={busy} onClick={removePhoto}>Remove photo</button>
+        </div>
+      )}
 
       {error && <p className="error">{error}</p>}
       {success && <p className="success">{success}</p>}

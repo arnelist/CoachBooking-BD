@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
-export default function ListItem({ title, subtitle, meta, onPress }) {
+export default function ListItem({ title, subtitle, meta, onPress, left }) {
     const { colors } = useTheme();
     const styles = useMemo(() => makeStyles(colors), [colors]);
     return (
@@ -11,6 +11,7 @@ export default function ListItem({ title, subtitle, meta, onPress }) {
             onPress={onPress}
             style={({ pressed }) => [styles.item, pressed && styles.pressed]}
         >
+            {left}
             <View style={styles.text}>
                 <Text style={styles.title}>{title}</Text>
                 {!!subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}

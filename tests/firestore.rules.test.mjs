@@ -73,6 +73,7 @@ async function seed() {
         await setDoc(doc(db, "tickets", "T1"), { number: 1000, userId: "clientA", category: "bug", subject: "Crash", status: "open" });
         await setDoc(doc(db, "tickets", "T1", "ticketMessages", "TM1"), { from: "user", text: "It crashes" });
         await setDoc(doc(db, "counters", "tickets"), { next: 1001 });
+        await setDoc(doc(db, "photoAccess", "clientA_trainerT"), { clientId: "clientA", trainerId: "trainerT" });
 
         await setDoc(doc(db, "conversations", "R1"), {
             reservationId: "R1", clientId: "clientA", trainerId: "trainerT", clientName: "C A", trainerName: "T T",
@@ -260,6 +261,9 @@ const cases = [
     ["Client adds a ticket message directly", "deny", (db) => setDoc(doc(db, "tickets", "T1", "ticketMessages", "TM2"), { from: "admin", text: "Fixed" }), "clientA"],
     ["Admin writes a ticket directly", "deny", (db) => updateDoc(doc(db, "tickets", "T1"), { status: "closed" }), "admin"],
     ["Admin reads the ticket counter", "deny", (db) => getDoc(doc(db, "counters", "tickets")), "admin"],
+    ["Trainer reads a photo access document", "deny", (db) => getDoc(doc(db, "photoAccess", "clientA_trainerT")), "trainerT"],
+    ["Admin reads a photo access document", "deny", (db) => getDoc(doc(db, "photoAccess", "clientA_trainerT")), "admin"],
+    ["Client creates a photo access document", "deny", (db) => setDoc(doc(db, "photoAccess", "clientA_trainerU"), { clientId: "clientA", trainerId: "trainerU" }), "clientA"],
 
     //Not signed in
     ["Guest reads active location", "allow", (db) => getDoc(doc(db, "locations", "L1")), null],

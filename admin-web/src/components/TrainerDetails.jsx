@@ -5,7 +5,10 @@ import { db, storage, functions } from "../firebase";
 import { parsePriceToCents } from "../utils/price";
 import { STATUS_LABELS, formatDate, getTrainerStatus } from "../utils/trainers";
 import { httpsCallable } from "firebase/functions";
+import Avatar from "./Avatar";
+import { usePhotoUrl } from "../hooks/usePhotoUrl";
 
+const removePhotoFn = httpsCallable(functions, "removeProfilePhoto");
 const deleteTrainerFn = httpsCallable(functions, "deleteTrainer");
 
 // Form filled out with existing trainer data
@@ -31,6 +34,8 @@ export default function TrainerDetails({ trainer, locations, onClose }) {
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
+    const [photoVersion, setPhotoVersion] = useState(0);
+    const photoUrl = usePhotoUrl(trainer.id, photoVersion);
 
     const status = getTrainerStatus(trainer);
     const trainerRef = doc(db, "trainers", trainer.id);
@@ -146,6 +151,14 @@ export default function TrainerDetails({ trainer, locations, onClose }) {
         );
     }
 
+    function handleRemovePhoto() {
+        if (!window.confirm("Remove this trainer's profile photo? They can upload a new one.")) return;
+        run(async () => {
+            await removePhotoFn({ userId: trainer.id });
+            setPhotoVersion((v) => v + 1);
+        }, "Photo removed.");
+    }
+
     function handleDelete() {
         const name = `${trainer.firstName} ${trainer.lastName}`;
         if (
@@ -206,6 +219,7 @@ export default function TrainerDetails({ trainer, locations, onClose }) {
     return (
         <section className="card page-form details">
             <div className="details-header">
+                <Avatar uid={trainer.id} name={`${trainer.firstName} ${trainer.lastName}`} size={56} version={photoVersion} />
                 <div>
                 <h2>
                     {trainer.firstName} {trainer.lastName}
@@ -244,6 +258,13 @@ export default function TrainerDetails({ trainer, locations, onClose }) {
                 </dd>
                 </div>
             </dl>
+
+            {photoUrl && (
+                <div className="danger-zone">
+                    <h3>Profile photo</h3>
+                    <button className="btn btn-secondary" disabled={saving} onClick={handleRemovePhoto}>Remove photo</button>
+                </div>
+            )}
 
             {status === "rejected" && trainer.rejectionReason && (
                 <p className="note">Rejection reason: {trainer.rejectionReason}</p>

@@ -11,6 +11,7 @@ import { getNextDays } from "../utils/dates";
 import { authErrorMessage } from "../utils/authErrors";
 import { openConversation } from "../services/chat";
 import { useConversations } from "../hooks/useConversations";
+import Avatar from "../components/Avatar";
 
 //pending and expired are unfinished bookings, the Schedule tab shows them as "Payment pending"
 const VISIBLE = ["confirmed", "checkedIn", "noShow", "cancelled", "trainerNoShow", "completed"];
@@ -108,9 +109,12 @@ export default function TrainerReservationsScreen({ navigation }) {
                 const canCheckIn = item.status === "confirmed" && item.date === days[0].key;
                 return (
                     <View style={styles.card}>
-                        <Text style={styles.title}>
-                            {item.startTime}–{item.endTime} · {item.clientName}
-                        </Text>
+                        <View style={styles.person}>
+                            <Avatar uid={item.clientId} name={item.clientName} size={36} />
+                            <Text style={[styles.title, styles.personText]}>
+                                {item.startTime}–{item.endTime} · {item.clientName}
+                            </Text>
+                        </View>
                         <ReservationBadges reservation={item} showPayment={false} />
                         {!!item.cancelReason && (
                             <Text style={styles.subtitle}>Reason: {item.cancelReason}</Text>
@@ -204,4 +208,6 @@ const makeStyles = (c) => StyleSheet.create({
     disabled: { opacity: 0.4 },
     dark: { backgroundColor: c.primary },
     darkText: { color: c.onPrimary },
+    person: { flexDirection: "row", alignItems: "center", gap: 12 }, 
+    personText: { flex: 1 }
 });

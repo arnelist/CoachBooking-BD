@@ -11,8 +11,8 @@ export const MAX_MESSAGE_LENGTH = 1000;
 //Which conversation fields belong to the user's role
 export function roleFields(role) {
     return role === "trainer"
-        ? { idField: "trainerId", unreadField: "unreadTrainer", otherName: "clientName" }
-        : { idField: "clientId", unreadField: "unreadClient", otherName: "trainerName" };
+        ? { idField: "trainerId", otherIdField: "clientId", unreadField: "unreadTrainer", otherName: "clientName" }
+        : { idField: "clientId", otherIdField: "trainerId", unreadField: "unreadClient", otherName: "trainerName" };
 }
 
 //The conversation of a reservation. Server creates it for an upcoming paid reservation

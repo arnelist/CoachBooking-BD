@@ -14,6 +14,27 @@ service firebase.storage {
       allow delete: if request.auth != null && request.auth.uid == uid;
     }
 
+    //Profile photos: one JPEG per user. A trainer who is approved and active is visible to every signed-in user.
+    //Anyone else's photo is visible to the owner, administrators and trainers who have a booking with that client (photoAccess).
+    //Storage rules may read Firestore only twice per request, so the checks are ordered cheapest first
+    match /avatars/{uid}/avatar.jpg {
+      function trainerVisible() {
+        let trainer = firestore.get(/databases/(default)/documents/trainers/$(uid)).data;
+        return trainer.status == "approved" && trainer.active == true;
+      }
+
+      allow read: if request.auth != null
+        && (request.auth.uid == uid
+          || request.auth.token.role == "admin"
+          || firestore.exists(/databases/(default)/documents/photoAccess/$(uid + "_" + request.auth.uid))
+          || trainerVisible());
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.size < 2 * 1024 * 1024
+        && request.resource.contentType == "image/jpeg";
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
     //Chat photos: only the two participants of the conversation can upload and view them.
     //The photo stays after upload (chat history), sendMessage checks that the chat is still open
     match /chats/{conversationId}/{file} {

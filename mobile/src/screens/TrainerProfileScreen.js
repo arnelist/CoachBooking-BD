@@ -10,6 +10,7 @@ import { logOut } from "../services/auth";
 import { useNotifications } from "../hooks/useNotifications";
 import { setPackagesEnabled } from "../services/packages";
 import { authErrorMessage } from "../utils/authErrors";
+import Avatar from "../components/Avatar";
 
 export default function TrainerProfileScreen({ navigation }) {
     const { colors } = useTheme();
@@ -38,10 +39,13 @@ export default function TrainerProfileScreen({ navigation }) {
 
     return (
         <ScrollView contentContainerStyle={styles.container}>
-            <Text style={styles.name}>
-                {trainer.firstName} {trainer.lastName}
-            </Text>
-            <Text style={styles.muted}>{profile.email}</Text>
+            <View style={styles.header}>
+                <Avatar uid={user.uid} name={`${trainer.firstName} ${trainer.lastName}`} size={72} zoomable />
+                <View style={styles.headerText}>
+                    <Text style={styles.name}>{trainer.firstName} {trainer.lastName}</Text>
+                    <Text style={styles.muted}>{profile.email}</Text>
+                </View>
+            </View>
 
             <View style={styles.card}>
                 <Row label="Specialization" value={trainer.specialization} />
@@ -110,4 +114,6 @@ const makeStyles = (c) => StyleSheet.create({
         alignItems: "center",
     },
     buttonText: { color: c.text, fontWeight: "600", fontSize: 16 },
+    header: { flexDirection: "row", alignItems: "center", gap: 16, marginBottom: 8 },
+    headerText: { flex: 1 },
 });

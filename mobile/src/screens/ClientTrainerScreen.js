@@ -11,6 +11,7 @@ import { authErrorMessage } from "../utils/authErrors";
 import { useAuth } from "../context/AuthContext";
 import { useCreditPackages } from "../hooks/useCreditPackages";
 import { countCredits } from "../utils/packages";
+import Avatar from "../components/Avatar";
 
 export default function ClientTrainerScreen ({ route, navigation }) {
     const { colors } = useTheme();
@@ -115,10 +116,14 @@ export default function ClientTrainerScreen ({ route, navigation }) {
         <View style={styles.screen}>
             <ScrollView contentContainerStyle={styles.container}>
                 <View style={styles.card}>
-                    <Text style={styles.name}>
-                        {trainer.firstName} {trainer.lastName}
-                    </Text>
-                    <Text style={styles.specialization}>{trainer.specialization}</Text>
+                    <View style={styles.header}>
+                        <Avatar uid={trainerId} name={`${trainer.firstName} ${trainer.lastName}`} size={72} zoomable />
+                        <View style={styles.headerText}>
+                            <Text style={styles.name}>{trainer.firstName} {trainer.lastName}</Text>
+                            <Text style={styles.specialization}>{trainer.specialization}</Text>
+                        </View>
+                    </View>
+
                     <Text style={styles.muted}>
                         <Text style={styles.price}>{formatPrice(trainer.hourlyRateCents)}</Text> / hour · {locationName}
                     </Text>
@@ -248,4 +253,6 @@ const makeStyles = (c) => StyleSheet.create({
     buttonText: { color: c.onPrimary, fontWeight: "600", fontSize: 16 },
     secondary: { padding: 12, alignItems: "center" },
     secondaryText: { color: c.text, fontWeight: "600", fontSize: 16 },
+    header: { flexDirection: "row", alignItems: "center", gap: 16 },
+    headerText: { flex: 1, gap: 2 }
 });

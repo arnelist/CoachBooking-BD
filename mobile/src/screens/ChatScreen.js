@@ -31,6 +31,7 @@ import { authErrorMessage } from "../utils/authErrors";
 import { formatMessageTime } from "../utils/dates";
 import { isOnline, OFFLINE_MESSAGE } from "../utils/network";
 import { markChatNotificationsRead } from "../services/notificationsInbox";
+import Avatar from "../components/Avatar";
 
 const PAGE_SIZE = 50;
 const OPEN_STATUSES = ["confirmed", "checkedIn"];
@@ -42,7 +43,7 @@ export default function ChatScreen({ route, navigation }) {
     const styles = useMemo(() => makeStyles(colors), [colors]);
     const { conversationId } = route.params;
     const { user, profile } = useAuth();
-    const { unreadField, otherName } = roleFields(profile.role);
+    const { unreadField, otherName, otherIdField } = roleFields(profile.role);
     const focused = useIsFocused();
 
     const [conversation, setConversation] = useState(undefined); // undefined - loading, null - not found
@@ -98,8 +99,27 @@ export default function ChatScreen({ route, navigation }) {
     }, [conversationId, count]);
 
     useEffect(() => {
-        if (conversation) navigation.setOptions({ title: conversation[otherName] });
-    }, [conversation, navigation, otherName]);
+        if (!conversation) return;
+        navigation.setOptions({ 
+            title: conversation[otherName],
+            headerTitle: () => (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                    <Avatar 
+                        uid={conversation[otherIdField]}
+                        name={conversation[otherName]} 
+                        size={32} 
+                    />
+                    <Text style={{ 
+                        color: colors.text, 
+                        fontSize: 17, 
+                        fontWeight: "600" }}
+                    >
+                        {conversation[otherName]}
+                    </Text>
+                </View>
+            ),
+        });
+    }, [conversation, navigation, otherName, otherIdField, colors]);
 
     //Messages are read while the chat is open and visible
     const unread = conversation?.[unreadField] ?? 0;
