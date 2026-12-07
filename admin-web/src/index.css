@@ -75,6 +75,13 @@ h1 { font-size: 24px; margin: 0 0 20px; }
   display: flex;
   flex-direction: column;
   gap: 4px;
+  /* The menu stays in place while the page scrolls */
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  align-self: start;
+  overflow-y: auto;
+  box-sizing: border-box;
 }
 .sidebar-title { font-size: 18px; font-weight: 700; padding: 0 12px; }
 .sidebar a { color: #d1d5db; text-decoration: none; padding: 10px 12px; border-radius: 6px; }
@@ -143,7 +150,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); o
 .btn-secondary { background: var(--surface); color: var(--text); border-color: var(--border-strong); }
 .btn-danger { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
 .btn-small { padding: 5px 10px; font-size: 13px; }
-.actions { display: flex; gap: 8px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.actions .btn { white-space: nowrap; }
 
 /* State badges */
 .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
@@ -202,3 +210,9 @@ textarea { resize: vertical; }
 
 /* Theme choice in the sidebar */
 .theme-select { font-size: 13px; padding: 6px 8px; background: var(--surface); color: var(--text); }
+
+.page-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.page-header h1 { margin: 0; }
+.form-row { flex-wrap: wrap; }
+.form-row > * { min-width: 200px; }
+.form-row > .narrow-field { min-width: 0; }

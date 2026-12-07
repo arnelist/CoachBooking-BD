@@ -31,6 +31,14 @@ async function sendEmail(uid, { subject, text, ics }) {
     }
 }
 
+async function sendAccountEmail(to, { subject, text }) {
+    const transport = nodemailer.createTransport({
+        service: "gmail",
+        auth: { user: GMAIL_USER.value(), pass: GMAIL_APP_PASSWORD.value() },
+    });
+    await transport.sendMail({ from: `CoachBooking <${GMAIL_USER.value()}>`, to, subject, text });
+}
+
 //The facts about a session, used in every email
 const sessionDetails = (r) =>
     `Trainer: ${r.trainerName}\nDate: ${r.date}, ${r.startTime}-${r.endTime}\nLocation: ${r.locationName}\nPrice: ${(r.priceCents / 100).toFixed(2)} EUR`;
@@ -41,4 +49,4 @@ const sessionCalendar = (reservationId, r) => buildIcs({
     summary: `Training with ${r.trainerName}`, location: r.locationName,
 });
 
-module.exports = { sendEmail, sessionDetails, sessionCalendar };
+module.exports = { sendEmail, sessionDetails, sessionCalendar, sendAccountEmail };

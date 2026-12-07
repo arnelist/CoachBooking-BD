@@ -79,6 +79,9 @@ const RATE_LIMITS = {
     replyTicket: { max: 30, seconds: 3600 },
     exportMyData: { max: 3, seconds: 3600 },
     deleteAccount: { max: 5, seconds: 3600 },
+    sendPasswordReset: { max: 10, seconds: 3600 },
+    changeUserEmail: { max: 20, seconds: 3600 },
+    createUser: { max: 20, seconds: 3600 },
 };
 
 const GMAIL_USER = defineSecret("GMAIL_USER");

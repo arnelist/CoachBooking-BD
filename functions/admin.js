@@ -1,13 +1,16 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { FieldValue } = require("firebase-admin/firestore");
 const { getAuth } = require("firebase-admin/auth");
-const { db, STRIPE_SECRET_KEY } = require("./lib/config");
+const { db, STRIPE_SECRET_KEY, GMAIL_USER, GMAIL_APP_PASSWORD } = require("./lib/config");
 const { refundReservation } = require("./lib/payments");
 const { cancelConfirmedReservation } = require("./lib/holds");
 const { removeTrainerData } = require("./lib/trainers");
+const { removeClientData } = require("./lib/clients");
 const { requireRole } = require("./lib/helpers");
 const { audit } = require("./lib/audit");
 const { getStorage } = require("firebase-admin/storage");
+const { enforceRateLimit } = require("./lib/rateLimit");
+const { sendAccountEmail } = require("./lib/email");
 
 const requiredText = (value, max) => typeof value === "string" && value.trim() !== "" && value.trim().length <= max;
 
@@ -123,4 +126,133 @@ exports.removeProfilePhoto = onCall(async (request) => {
     await getStorage().bucket().file(`avatars/${userId}/avatar.jpg`).delete({ ignoreNotFound: true });
     await audit({ actorId: adminId, action: "photo.remove", targetType: "user", targetId: userId });
     return { ok: true };
+});
+
+const userIdOf = (request) => {
+    const userId = request.data?.userId;
+    if (typeof userId !== "string" || userId === "") throw new HttpsError("invalid-argument", "User is missing.");
+    return userId;
+};
+const authUser = (userId) => getAuth().getUser(userId).catch(() => { throw new HttpsError("not-found", "User not found."); });
+
+exports.verifyUserEmail = onCall(async (request) => {
+    const adminId = requireRole(request, "admin", "Only administrators can verify emails.");
+    const userId = userIdOf(request);
+    await authUser(userId);
+    await getAuth().updateUser(userId, { emailVerified: true });
+    await audit({ actorId: adminId, action: "user.verify", targetType: "user", targetId: userId });
+    return { ok: true };
+});
+
+exports.sendPasswordReset = onCall({ secrets: [GMAIL_USER, GMAIL_APP_PASSWORD] }, async (request) => {
+    const adminId = requireRole(request, "admin", "Only administrators can send password resets.");
+    const userId = userIdOf(request);
+    await enforceRateLimit(adminId, "sendPasswordReset");
+    const user = await authUser(userId);
+    const link = await getAuth().generatePasswordResetLink(user.email);
+    try {
+        await sendAccountEmail(user.email, {
+            subject: "Reset your CoachBooking password",
+            text: `An administrator sent you this link to set a new password:\n\n${link}\n\nIf you did not expect it, you can ignore this email.`,
+        });
+    } catch (e) {
+        console.error("Password reset email failed", userId, e);
+        throw new HttpsError("unavailable", "The email could not be sent. Please try again.");
+    }
+    await audit({ actorId: adminId, action: "user.passwordReset", targetType: "user", targetId: userId });
+    return { ok: true };
+});
+
+exports.changeUserEmail = onCall(async (request) => {
+    const adminId = requireRole(request, "admin", "Only administrators can change emails.");
+    const userId = userIdOf(request);
+    const email = typeof request.data?.email === "string" ? request.data.email.trim().toLowerCase() : "";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+        throw new HttpsError("invalid-argument", "Enter a valid email address.");
+    }
+    if (userId === adminId) throw new HttpsError("failed-precondition", "You cannot change your own email here.");
+    await enforceRateLimit(adminId, "changeUserEmail");
+
+    const user = await authUser(userId);
+    if (user.email === email) throw new HttpsError("failed-precondition", "This is already the user's email.");
+    const taken = await getAuth().getUserByEmail(email).then(() => true, () => false);
+    if (taken) throw new HttpsError("already-exists", "This email is already in use.");
+
+    await getAuth().updateUser(userId, { email, emailVerified: false });
+    await db.doc(`users/${userId}`).update({ email, updatedAt: FieldValue.serverTimestamp() });
+    const privateRef = db.doc(`trainers/${userId}/private/profile`);
+    if ((await privateRef.get()).exists) await privateRef.update({ email });
+    await getAuth().revokeRefreshTokens(userId);
+
+    await audit({ actorId: adminId, action: "user.email", targetType: "user", targetId: userId });
+    return { ok: true };
+});
+
+exports.deleteUser = onCall({ secrets: [STRIPE_SECRET_KEY], timeoutSeconds: 300 }, async (request) => {
+    const adminId = requireRole(request, "admin", "Only administrators can delete users.");
+    const userId = userIdOf(request);
+    if (request.data?.confirm !== "DELETE") throw new HttpsError("invalid-argument", "Type DELETE to confirm.");
+
+    const role = (await db.doc(`users/${userId}`).get()).data()?.role;
+    if (!role) throw new HttpsError("not-found", "User not found.");
+    if (role !== "client") {
+        throw new HttpsError("failed-precondition", "Only clients can be deleted here. Delete trainers on the Trainers page.");
+    }
+
+    await removeClientData(userId, { actorId: adminId, action: "user.delete" });
+    try {
+        await getAuth().deleteUser(userId);
+    } catch (e) {
+        if (e.code !== "auth/user-not-found") throw e;
+    }
+    await audit({ actorId: adminId, action: "user.delete", targetType: "user", targetId: userId });
+    return { ok: true };
+});
+
+exports.createUser = onCall({ secrets: [GMAIL_USER, GMAIL_APP_PASSWORD] }, async (request) => {
+    const adminId = requireRole(request, "admin", "Only administrators can create users.");
+    const { firstName, lastName, role } = request.data ?? {};
+    const email = typeof request.data?.email === "string" ? request.data.email.trim().toLowerCase() : "";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+        throw new HttpsError("invalid-argument", "Enter a valid email address.");
+    }
+    if (!requiredText(firstName, 50) || !requiredText(lastName, 50) || !["client", "admin"].includes(role)) {
+        throw new HttpsError("invalid-argument", "Name and role are required.");
+    }
+    await enforceRateLimit(adminId, "createUser");
+
+    let account;
+    try {
+        account = await getAuth().createUser({
+            email,
+            emailVerified: true,
+            displayName: `${firstName.trim()} ${lastName.trim()}`,
+        });
+    } catch (e) {
+        if (e.code === "auth/email-already-exists") throw new HttpsError("already-exists", "This email is already in use.");
+        throw e;
+    }
+    await db.doc(`users/${account.uid}`).set({
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        email,
+        role,
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+    });
+    await getAuth().setCustomUserClaims(account.uid, { role });
+
+    const link = await getAuth().generatePasswordResetLink(email);
+    let emailSent = true;
+    try {
+        await sendAccountEmail(email, {
+            subject: "Your CoachBooking account",
+            text: `An administrator created a CoachBooking account for you.\n\nSet your password here:\n\n${link}\n\nThen log in with ${email}.`,
+        });
+    } catch (e) {
+        console.error("Account email failed", account.uid, e);
+        emailSent = false;
+    }
+    await audit({ actorId: adminId, action: "user.create", targetType: "user", targetId: account.uid, details: { role, emailSent } });
+    return { userId: account.uid, emailSent };
 });

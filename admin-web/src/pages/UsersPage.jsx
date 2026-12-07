@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { collection, getDocs, limit, orderBy, query, startAfter, where, doc, getDoc } from "firebase/firestore";
-import { db } from "../firebase";
+import { httpsCallable } from "firebase/functions";
+import { db, functions } from "../firebase";
 import UserDetails from "../components/UserDetails";
 import { formatDate, getTrainerStatus } from "../utils/trainers";
 import { useSearchParams } from "react-router-dom";
 
+const createUserFn = httpsCallable(functions, "createUser");
 const PAGE_SIZE = 25;
 const ROLES = ["all", "client", "trainer", "admin"];
 
@@ -23,6 +25,11 @@ export default function UsersPage() {
   const [params, setParams] = useSearchParams();
   const openId = params.get("open");
   const [linked, setLinked] = useState(null);
+  const [creating, setCreating] = useState(false);
+  const [form, setForm] = useState({ firstName: "", lastName: "", email: "", role: "client" });
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [created, setCreated] = useState("");
 
   useEffect(() => {
     if (!openId) return;
@@ -71,6 +78,28 @@ export default function UsersPage() {
     setTerm(search.trim().toLowerCase());
   }
 
+  async function handleCreate(e) {
+    e.preventDefault();
+    setSaving(true);
+    setFormError("");
+    setCreated("");
+    try {
+      const { data } = await createUserFn(form);
+      setCreated(
+        data.emailSent
+          ? `Account created. ${form.email} received a link to set a password.`
+          : "Account created, but the email could not be sent. Open the user and use Send password reset."
+      );
+      setForm({ firstName: "", lastName: "", email: "", role: "client" });
+      setCreating(false);
+      load(false);
+    } catch (err) {
+      setFormError(err.message || "Something went wrong.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   function handleReset() {
     setSearch("");
     setTerm("");
@@ -79,7 +108,44 @@ export default function UsersPage() {
 
   return (
     <>
-      <h1>Users</h1>
+      <div className="page-header">
+        <h1>Users</h1>
+        <button className="btn btn-small" onClick={() => { setCreating((c) => !c); setFormError(""); }}>
+          {creating ? "Cancel" : "Create user"}
+        </button>
+      </div>
+
+      {created && <p className="success">{created}</p>}
+
+      {creating && (
+        <form className="card page-form form" onSubmit={handleCreate}>
+          <h3>New user</h3>
+          <p className="muted">The person gets an email with a link to set their own password. Trainers register in the app.</p>
+          <div className="form-row">
+            <label>First name
+              <input value={form.firstName} onChange={(e) => setForm({ ...form, firstName: e.target.value })} maxLength={50} required />
+            </label>
+            <label>Last name
+              <input value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} maxLength={50} required />
+            </label>
+          </div>
+          <div className="form-row">
+            <label>Email
+              <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
+            </label>
+            <label>Role
+              <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
+                <option value="client">Client</option>
+                <option value="admin">Administrator</option>
+              </select>
+            </label>
+          </div>
+          {formError && <p className="error">{formError}</p>}
+          <div className="actions">
+            <button className="btn" type="submit" disabled={saving}>{saving ? "Creating..." : "Create user"}</button>
+          </div>
+        </form>
+      )}
 
       {selected && (
         <UserDetails

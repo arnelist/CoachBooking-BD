@@ -12,6 +12,10 @@ const adminRefundFn = httpsCallable(functions, "adminRefund");
 const STRIPE_PAYMENT_URL = "https://dashboard.stripe.com/test/payments/";
 const SHOWN_RESERVATIONS = 30;
 const removePhotoFn = httpsCallable(functions, "removeProfilePhoto");
+const verifyEmailFn = httpsCallable(functions, "verifyUserEmail");
+const passwordResetFn = httpsCallable(functions, "sendPasswordReset");
+const changeEmailFn = httpsCallable(functions, "changeUserEmail");
+const deleteUserFn = httpsCallable(functions, "deleteUser");
 
 //Support view of one user: reservations with payments, refunds and role change.
 //The admin never sees card data, only the Stripe payment ID
@@ -83,6 +87,40 @@ export default function UserDetails({ user, onClose, onChanged }) {
     }, "Photo removed.");
   }
 
+  function verifyEmail() {
+    if (!window.confirm(`Mark ${user.email} as verified? Use this only when the user cannot open the verification email.`)) return;
+    run(() => verifyEmailFn({ userId: user.id }), "Email marked as verified. The app continues by itself.");
+  }
+
+  function sendReset() {
+    if (!window.confirm(`Send a password reset email to ${user.email}?`)) return;
+    run(() => passwordResetFn({ userId: user.id }), "Password reset email sent.");
+  }
+
+  function changeEmail() {
+    const email = window.prompt(`New email for ${user.firstName} ${user.lastName} (now ${user.email}).\n\nThe user must verify it again and log in with it.`);
+    if (!email?.trim()) return;
+    run(() => changeEmailFn({ userId: user.id, email }), "Email changed. The user must verify it and log in again.");
+  }
+
+  async function deleteUser() {
+    const text = window.prompt(
+      `Delete ${user.firstName} ${user.lastName}?\n\nFuture bookings are cancelled and refunded, unused credits are refunded, ` +
+      "the profile is deleted and the name on old bookings becomes \"Deleted user\". This cannot be undone.\n\nType DELETE to confirm:"
+    );
+    if (text !== "DELETE") return;
+    setBusy(true);
+    setError("");
+    try {
+      await deleteUserFn({ userId: user.id, confirm: "DELETE" });
+      onChanged();
+      onClose();
+    } catch (e) {
+      setError(e.message || "Something went wrong.");
+      setBusy(false);
+    }
+  }
+
   const canBeAdmin = user.role !== "admin";
   const canBeClient = user.role === "admin";
 
@@ -146,6 +184,19 @@ export default function UserDetails({ user, onClose, onChanged }) {
           </tbody>
         </table>
       )}
+
+      <div className="danger-zone">
+        <h3>Account</h3>
+        <div className="actions">
+          <button className="btn btn-secondary" disabled={busy} onClick={verifyEmail}>Verify email</button>
+          <button className="btn btn-secondary" disabled={busy} onClick={sendReset}>Send password reset</button>
+          <button className="btn btn-secondary" disabled={busy} onClick={changeEmail}>Change email</button>
+          {user.role === "client" && (
+            <button className="btn btn-danger" disabled={busy} onClick={deleteUser}>Delete user</button>
+          )}
+        </div>
+        {user.role === "trainer" && <p className="muted">Trainers are deleted on the Trainers page.</p>}
+      </div>
 
       <div className="danger-zone">
         <h3>Role</h3>
