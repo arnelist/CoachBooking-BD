@@ -16,4 +16,5 @@ module.exports = {
     ...require("./packages"),
     ...require("./audit"),
     ...require("./support"),
+    ...require("./account"),
 };

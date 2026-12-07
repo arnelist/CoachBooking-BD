@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { View, Text, Pressable, ActivityIndicator, ScrollView, Alert, Switch, StyleSheet } from "react-native";
+import { View, Text, TextInput, Pressable, ActivityIndicator, ScrollView, Alert, Switch, Modal, Share, StyleSheet } from "react-native";
 import { sendPasswordResetEmail } from "firebase/auth";
 import { auth } from "../services/firebase";
 import { useAuth } from "../context/AuthContext";
@@ -12,8 +12,9 @@ import Avatar from "../components/Avatar";
 import { usePhotoUrl } from "../hooks/usePhotoUrl";
 import { uploadProfilePhoto, deleteProfilePhoto } from "../services/profilePhoto";
 import { Ionicons } from "@expo/vector-icons";
+import { exportMyData, deleteMyAccount } from "../services/account";
 
-//Settings of both roles: appearance, notifications and security (account deletion and data export come with B6)
+//Settings of both roles: appearance, notifications and security and, for clients, data export and account deletion
 const PUSH_KINDS = [
     { kind: "message", label: "Messages" },
     { kind: "reservation", label: "Reservation updates" },
@@ -28,6 +29,12 @@ export default function SettingsScreen() {
     const [message, setMessage] = useState("");
     const photoUrl = usePhotoUrl(user.uid);
     const [photoBusy, setPhotoBusy] = useState(false);
+    const [exporting, setExporting] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const [deleteOpen, setDeleteOpen] = useState(false);
+    const [confirmText, setConfirmText] = useState("");
+    const [password, setPassword] = useState("");
+    const [deleteError, setDeleteError] = useState("");
 
     function confirmPasswordChange() {
         Alert.alert("Change password", `We will send a password reset link to ${profile.email}.`, [
@@ -91,6 +98,36 @@ export default function SettingsScreen() {
         ]);
     }
     
+    async function handleExport() {
+        setExporting(true);
+        try {
+            const data = await exportMyData();
+            await Share.share({ message: JSON.stringify(data, null, 2), title: "CoachBooking data" });
+        } catch (e) {
+            Alert.alert("Could not export", e.code === "functions/resource-exhausted" ? "Too many requests. Please try again later." : "Please try again.");
+        } finally {
+            setExporting(false);
+        }
+    }
+
+    function closeDelete() {
+        setDeleteOpen(false);
+        setConfirmText("");
+        setPassword("");
+        setDeleteError("");
+    }
+
+    async function handleDelete() {
+        setDeleting(true);
+        setDeleteError("");
+        try {
+            await deleteMyAccount(password);
+        } catch (e) {
+            setDeleteError(e.code?.startsWith("functions/") ? e.message : authErrorMessage(e));
+            setDeleting(false);
+        }
+    }
+
     return (
         <ScrollView contentContainerStyle={styles.container}>
             <View style={styles.card}>
@@ -147,6 +184,68 @@ export default function SettingsScreen() {
                 </Pressable>
                 {!!message && <Text style={styles.muted}>{message}</Text>}
             </View>
+
+            {profile.role === "client" && (
+                <View style={styles.card}>
+                    <Text style={styles.sectionTitle}>Your data</Text>
+                    <Text style={styles.muted}>Export a copy of your data, or delete your account for good.</Text>
+                    <Pressable style={styles.button} onPress={handleExport} disabled={exporting}>
+                        {exporting
+                            ? <ActivityIndicator color={colors.text} />
+                            : <Text style={styles.buttonText}>Export my data</Text>}
+                    </Pressable>
+                    <Pressable style={[styles.button, styles.danger]} onPress={() => setDeleteOpen(true)}>
+                        <Text style={styles.dangerText}>Delete account</Text>
+                    </Pressable>
+                </View>
+            )}
+
+            <Modal visible={deleteOpen} transparent animationType="fade" onRequestClose={closeDelete}>
+                <View style={styles.backdrop}>
+                    <View style={[styles.card, styles.dialog]}>
+                        <Text style={styles.sectionTitle}>Delete account</Text>
+                        <Text style={styles.muted}>
+                            Your profile and all data associated with it will be deleted. 
+                        </Text>
+                        <Text style={styles.muted}>
+                            Future bookings will be cancelled and refunded, and unused credits will be refunded to your card. 
+                        </Text>
+                        <Text style={styles.muted}>
+                            This cannot be undone.
+                        </Text>
+                        <TextInput
+                            style={styles.input}
+                            placeholder='Type DELETE to confirm'
+                            placeholderTextColor={colors.textFaint}
+                            value={confirmText}
+                            onChangeText={setConfirmText}
+                            autoCapitalize="characters"
+                        />
+                        <TextInput
+                            style={styles.input}
+                            placeholder="Your password"
+                            placeholderTextColor={colors.textFaint}
+                            value={password}
+                            onChangeText={setPassword}
+                            secureTextEntry
+                            autoCapitalize="none"
+                        />
+                        {!!deleteError && <Text style={styles.error}>{deleteError}</Text>}
+                        <Pressable
+                            style={[styles.button, styles.danger, (confirmText !== "DELETE" || !password || deleting) && styles.disabled]}
+                            onPress={handleDelete}
+                            disabled={confirmText !== "DELETE" || !password || deleting}
+                        >
+                            {deleting
+                                ? <ActivityIndicator color={colors.text} />
+                                : <Text style={styles.dangerText}>Delete my account</Text>}
+                        </Pressable>
+                        <Pressable style={styles.button} onPress={closeDelete} disabled={deleting}>
+                            <Text style={styles.buttonText}>Cancel</Text>
+                        </Pressable>
+                    </View>
+                </View>
+            </Modal>
         </ScrollView>
     );
 }
@@ -173,6 +272,13 @@ const makeStyles = (c) => StyleSheet.create({
         alignItems: "center",
     },
     buttonText: { color: c.text, fontWeight: "600", fontSize: 16 },
+    danger: { borderColor: c.danger },
+    dangerText: { color: c.danger, fontWeight: "600", fontSize: 16 },
+    disabled: { opacity: 0.4 },
+    error: { color: c.danger },
+    input: { borderWidth: 1, borderColor: c.borderStrong, borderRadius: 8, padding: 12, color: c.text, backgroundColor: c.surface },
+    backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", padding: 24 },
+    dialog: { gap: 10 },
     photoRow: { flexDirection: "row", alignItems: "center", gap: 16 },
     photoText: { flex: 1, gap: 2 },
     cameraBadge: {

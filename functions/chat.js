@@ -1,7 +1,7 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { FieldValue } = require("firebase-admin/firestore");
 const { getStorage } = require("firebase-admin/storage");
-const { db, PREVIEW_LENGTH, MAX_MESSAGE_LENGTH, MESSAGE_ID_PATTERN } = require("./lib/config");
+const { db, PREVIEW_LENGTH, MAX_MESSAGE_LENGTH, MESSAGE_ID_PATTERN, DELETED_USER_NAME, DELETED_TRAINER_NAME } = require("./lib/config");
 const { isChatOpen, requireVerifiedEmail } = require("./lib/helpers");
 const { notify } = require("./lib/notify");
 const { enforceRateLimit } = require("./lib/rateLimit");
@@ -103,6 +103,9 @@ exports.sendMessage = onCall(async (request) => {
             const conversation = (await tx.get(conversationRef)).data();
             if (!conversation || (conversation.clientId !== uid && conversation.trainerId !== uid)) {
                 throw new HttpsError("not-found", "Conversation not found.");
+            }
+            if (conversation.clientName === DELETED_USER_NAME || conversation.trainerName === DELETED_TRAINER_NAME) {
+                throw new HttpsError("failed-precondition", "This person has deleted their account.");
             }
             const reservation = (await tx.get(reservationRef)).data();
             if (!reservation || !isChatOpen(reservation)) {
