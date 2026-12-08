@@ -5,14 +5,14 @@ import TrainerDetails from "../components/TrainerDetails";
 import { formatPrice } from "../utils/price";
 import { STATUS_LABELS, formatDate, getTrainerStatus } from "../utils/trainers";
 
-const FILTERS = ["pending", "approved", "inactive", "rejected", "all"];
+const FILTERS = ["approved", "pending", "inactive", "rejected", "all"];
 
 export default function TrainersPage() {
   const [trainers, setTrainers] = useState([]);
   const [locations, setLocations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [filter, setFilter] = useState("pending");
+  const [filter, setFilter] = useState("approved");
   const [selectedId, setSelectedId] = useState(null);
 
   //Listed real-time, latest at the top

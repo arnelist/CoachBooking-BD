@@ -13,6 +13,8 @@ import { formatPrice } from "../utils/price";
 import { authErrorMessage } from "../utils/authErrors";
 import { toDateKey } from "../utils/dates";
 import Avatar from "../components/Avatar";
+import { useMyReviews } from "../hooks/useMyReviews";
+import Stars from "../components/Stars";
 
 const CANCEL_HOURS = 24;
 //Same as TRAINER_NO_SHOW_AFTER_MINUTES on the server
@@ -32,6 +34,8 @@ export default function ClientReservationsScreen({ navigation }) {
     const styles = useMemo(() => makeStyles(colors), [colors]);
     const { user, profile } = useAuth();
     const { conversations } = useConversations(user.uid, profile.role);
+    const reviews = useMyReviews(user.uid) ?? {};
+
     //Reservations that already have a chat with messages
     const chatIds = useMemo(() => new Set(conversations.map((c) => c.id)), [conversations]);
     const [reservations, setReservations] = useState([]);
@@ -231,6 +235,22 @@ export default function ClientReservationsScreen({ navigation }) {
                             </Pressable>
                         )}
 
+                        {item.status === "completed" && (
+                            <Pressable
+                                style={styles.outline}
+                                onPress={() => navigation.navigate("Review", { reservationId: item.id, trainerName: item.trainerName })}
+                            >
+                                {reviews[item.id] ? (
+                                    <View style={styles.reviewRow}>
+                                        <Stars value={reviews[item.id].rating} size={16} />
+                                        <Text style={styles.outlineText}>Your review</Text>
+                                    </View>
+                                ) : (
+                                    <Text style={styles.outlineText}>Rate this session</Text>
+                                )}
+                            </Pressable>
+                        )}
+
                         {/* Write to an active reservation, or read the history of a finished or cancelled one */}
                         {(isChatActive(item, now) || chatIds.has(item.id)) && (
                             <Pressable
@@ -311,5 +331,6 @@ const makeStyles = (c) => StyleSheet.create({
     outlineText: { fontWeight: "600", color: c.text },
     disabled: { opacity: 0.4 },
     person: { flexDirection: "row", alignItems: "center", gap: 12 }, 
-    personText: { flex: 1 }
+    personText: { flex: 1 },
+    reviewRow: { flexDirection: "row", alignItems: "center", gap: 8 },
 });

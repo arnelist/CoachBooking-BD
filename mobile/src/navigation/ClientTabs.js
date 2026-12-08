@@ -14,6 +14,7 @@ import { useAuth } from "../context/AuthContext";
 import { useConversations } from "../hooks/useConversations";
 import { useNotifications } from "../hooks/useNotifications";
 import { useTheme } from "../context/ThemeContext";
+import ReviewScreen from "../screens/ReviewScreen";
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -70,6 +71,11 @@ function ReservationsStack() {
                 name="CheckIn"
                 component={ClientCheckInScreen}
                 options={{ title: "Check-in" }}
+            />
+            <Stack.Screen
+                name="Review"
+                component={ReviewScreen}
+                options={{ title: "Review" }}
             />
         </Stack.Navigator>
     )

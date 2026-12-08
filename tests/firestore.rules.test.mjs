@@ -74,6 +74,8 @@ async function seed() {
         await setDoc(doc(db, "tickets", "T1", "ticketMessages", "TM1"), { from: "user", text: "It crashes" });
         await setDoc(doc(db, "counters", "tickets"), { next: 1001 });
         await setDoc(doc(db, "photoAccess", "clientA_trainerT"), { clientId: "clientA", trainerId: "trainerT" });
+        await setDoc(doc(db, "reviews", "R1"), { clientId: "clientA", trainerId: "trainerT", rating: 5, comment: "Great", hidden: false });
+        await setDoc(doc(db, "reviews", "R2"), { clientId: "clientA", trainerId: "trainerT", rating: 1, comment: "Hidden", hidden: true });
 
         await setDoc(doc(db, "conversations", "R1"), {
             reservationId: "R1", clientId: "clientA", trainerId: "trainerT", clientName: "C A", trainerName: "T T",
@@ -261,6 +263,17 @@ const cases = [
     ["Client adds a ticket message directly", "deny", (db) => setDoc(doc(db, "tickets", "T1", "ticketMessages", "TM2"), { from: "admin", text: "Fixed" }), "clientA"],
     ["Admin writes a ticket directly", "deny", (db) => updateDoc(doc(db, "tickets", "T1"), { status: "closed" }), "admin"],
     ["Admin reads the ticket counter", "deny", (db) => getDoc(doc(db, "counters", "tickets")), "admin"],
+    ["Client B reads a visible review", "allow", (db) => getDoc(doc(db, "reviews", "R1")), "clientB"],
+    ["Client B queries visible reviews of a trainer", "allow", (db) => getDocs(query(collection(db, "reviews"), where("trainerId", "==", "trainerT"), where("hidden", "==", false))), "clientB"],
+    ["Client B reads a hidden review", "deny", (db) => getDoc(doc(db, "reviews", "R2")), "clientB"],
+    ["Client B queries all reviews of a trainer", "deny", (db) => getDocs(query(collection(db, "reviews"), where("trainerId", "==", "trainerT"))), "clientB"],
+    ["Author reads own hidden review", "allow", (db) => getDoc(doc(db, "reviews", "R2")), "clientA"],
+    ["Trainer reads own hidden review", "allow", (db) => getDoc(doc(db, "reviews", "R2")), "trainerT"],
+    ["Admin reads a hidden review", "allow", (db) => getDoc(doc(db, "reviews", "R2")), "admin"],
+    ["Client writes a review directly", "deny", (db) => setDoc(doc(db, "reviews", "R3"), { clientId: "clientA", trainerId: "trainerT", rating: 5, hidden: false }), "clientA"],
+    ["Client edits own rating directly", "deny", (db) => updateDoc(doc(db, "reviews", "R1"), { rating: 1 }), "clientA"],
+    ["Trainer replies directly", "deny", (db) => updateDoc(doc(db, "reviews", "R1"), { reply: { text: "Thanks" } }), "trainerT"],
+    ["Admin hides a review directly", "deny", (db) => updateDoc(doc(db, "reviews", "R1"), { hidden: true }), "admin"],
     ["Trainer reads a photo access document", "deny", (db) => getDoc(doc(db, "photoAccess", "clientA_trainerT")), "trainerT"],
     ["Admin reads a photo access document", "deny", (db) => getDoc(doc(db, "photoAccess", "clientA_trainerT")), "admin"],
     ["Client creates a photo access document", "deny", (db) => setDoc(doc(db, "photoAccess", "clientA_trainerU"), { clientId: "clientA", trainerId: "trainerU" }), "clientA"],

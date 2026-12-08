@@ -6,6 +6,7 @@ import { parsePriceToCents } from "../utils/price";
 import { STATUS_LABELS, formatDate, getTrainerStatus } from "../utils/trainers";
 import { httpsCallable } from "firebase/functions";
 import Avatar from "./Avatar";
+import TrainerReviewsAdmin from "./TrainerReviewsAdmin";
 import { usePhotoUrl } from "../hooks/usePhotoUrl";
 
 const removePhotoFn = httpsCallable(functions, "removeProfilePhoto");
@@ -403,6 +404,7 @@ export default function TrainerDetails({ trainer, locations, onClose }) {
                 </button>
                 </div>
             </form>
+            <TrainerReviewsAdmin trainerId={trainer.id} />
             <div className="danger-zone">
                 <h3>Delete trainer</h3>
                 <p className="muted">

@@ -7,6 +7,7 @@ import ListItem from "../components/ListItem";
 import { formatPrice } from "../utils/price";
 import { authErrorMessage } from "../utils/authErrors";
 import Avatar from "../components/Avatar";
+import { ratingText } from "../utils/reviews";
 
 export default function ClientTrainersScreen({ route, navigation }) {
     const { colors } = useTheme();
@@ -62,7 +63,7 @@ export default function ClientTrainersScreen({ route, navigation }) {
                     <ListItem
                         left={<Avatar uid={item.id} name={name} />}
                         title={name}
-                        subtitle={item.specialization}
+                        subtitle={`${item.specialization} · ${ratingText(item)}`}
                         meta={formatPrice(item.hourlyRateCents) + " / h"}
                         onPress={() => navigation.navigate("Trainer", { trainerId: item.id, name, locationName })}
                     />

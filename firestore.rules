@@ -165,6 +165,16 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    //One review per reservation (the document ID is the reservation ID), written only by the server.
+    //Hidden reviews are visible to the author, the trainer and administrators only
+    match /reviews/{id} {
+      allow read: if signedIn() && (resource.data.hidden == false
+        || resource.data.clientId == request.auth.uid
+        || resource.data.trainerId == request.auth.uid
+        || isAdmin());
+      allow write: if false;
+    }
+
     //photoAccess: written by Cloud Functions, read only by the storage rules
     match /photoAccess/{id} {
       allow read, write: if false;

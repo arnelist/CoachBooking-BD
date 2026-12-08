@@ -12,6 +12,9 @@ import { useAuth } from "../context/AuthContext";
 import { useCreditPackages } from "../hooks/useCreditPackages";
 import { countCredits } from "../utils/packages";
 import Avatar from "../components/Avatar";
+import { Ionicons } from "@expo/vector-icons";
+import TrainerReviews from "../components/TrainerReviews";
+import { ratingText } from "../utils/reviews";
 
 export default function ClientTrainerScreen ({ route, navigation }) {
     const { colors } = useTheme();
@@ -115,63 +118,73 @@ export default function ClientTrainerScreen ({ route, navigation }) {
     return (
         <View style={styles.screen}>
             <ScrollView contentContainerStyle={styles.container}>
-                <View style={styles.card}>
-                    <View style={styles.header}>
-                        <Avatar uid={trainerId} name={`${trainer.firstName} ${trainer.lastName}`} size={72} zoomable />
-                        <View style={styles.headerText}>
-                            <Text style={styles.name}>{trainer.firstName} {trainer.lastName}</Text>
-                            <Text style={styles.specialization}>{trainer.specialization}</Text>
+                <View style={styles.header}>
+                    <Avatar uid={trainerId} name={`${trainer.firstName} ${trainer.lastName}`} size={72} zoomable />
+                    <View style={styles.headerText}>
+                        <Text style={styles.name}>{trainer.firstName} {trainer.lastName}</Text>
+                        <Text style={styles.specialization}>{trainer.specialization}</Text>
+                        <View style={styles.ratingRow}>
+                            <Ionicons name="star" size={13} color="#f5a623" />
+                            <Text style={styles.muted}>{ratingText(trainer).replace("★ ", "")}</Text>
                         </View>
-                    </View>
-
-                    <Text style={styles.muted}>
-                        <Text style={styles.price}>{formatPrice(trainer.hourlyRateCents)}</Text> / hour · {locationName}
-                    </Text>
-
-                    {!!trainer.description && <Text style={styles.body}>{trainer.description}</Text>}
-
-                    <View style={styles.section}>
-                        <Text style={styles.label}>Education</Text>
-                        <Text style={styles.body}>{trainer.education}</Text>
                     </View>
                 </View>
 
+                <View style={[styles.rowBetween, styles.divided]}>
+                    <Text style={styles.muted}>
+                        <Text style={styles.price}>{formatPrice(trainer.hourlyRateCents)}</Text> / hour
+                    </Text>
+                    <Text style={styles.small}>{locationName}</Text>
+                </View>
+
+                {!!trainer.description && <Text style={styles.body}>{trainer.description}</Text>}
+                <View style={styles.section}>
+                    <Text style={styles.label}>Education</Text>
+                    <Text style={styles.body}>{trainer.education}</Text>
+                </View>
+
                 {trainer.packagesEnabled === true && (
-                    <Pressable style={styles.card} onPress={() => navigation.navigate("Packages", { trainerId })}>
+                    <Pressable style={[styles.rowBetween, styles.divided]} onPress={() => navigation.navigate("Packages", { trainerId })}>
                         <Text style={styles.sectionTitle}>Session packages</Text>
-                        <Text style={styles.muted}>Buy several sessions in advance and save up to 20 %.</Text>
+                        <Text style={styles.link}>Save up to 20% →</Text>
                     </Pressable>
                 )}
 
-                {creditsTotal > 0 && (
-                    <Text style={styles.muted}>You have {creditsTotal} prepaid sessions with this trainer.</Text>
-                )}
+                <View style={styles.divided}>
+                    <TrainerReviews trainerId={trainerId} trainer={trainer} />
+                </View>
 
-                <Text style={styles.sectionTitle}>Available times</Text>
-                <DayPicker days={days} value={selectedDay} onChange={selectDay} />
+                <View style={[styles.divided, styles.times]}>
+                    <Text style={styles.sectionTitle}>Available times</Text>
+                    <Text style={styles.small}>Select a date and available session.</Text>
+                    <DayPicker days={days} value={selectedDay} onChange={selectDay} />
 
-                {slotsLoading ? (
-                    <ActivityIndicator />
-                ) : slots.length === 0 ? (
-                    <Text style={styles.muted}>No free times on this day.</Text>
-                ) : (
-                    <View style={styles.slots}>
-                        {slots.map((slot) => {
-                        const active = slot.id === selectedSlotId;
-                        return (
-                            <Pressable
-                                key={slot.id}
-                                onPress={() => setSelectedSlotId(slot.id)}
-                                style={[styles.slot, active && styles.slotActive]}
-                            >
-                                <Text style={[styles.slotText, active && styles.textOnDark]}>
-                                    {slot.startTime}–{slot.endTime}
-                                </Text>
-                            </Pressable>
-                        );
-                        })}
-                    </View>
-                )}
+                    {slotsLoading ? (
+                        <ActivityIndicator />
+                    ) : slots.length === 0 ? (
+                        <Text style={styles.muted}>No free times on this day.</Text>
+                    ) : (
+                        <View style={styles.slots}>
+                            {slots.map((slot) => {
+                                const active = slot.id === selectedSlotId;
+                                return (
+                                    <Pressable
+                                        key={slot.id}
+                                        onPress={() => setSelectedSlotId(slot.id)}
+                                        style={[styles.slot, active && styles.slotActive]}
+                                    >
+                                        <Text style={[styles.slotText, active && styles.textOnDark]}>
+                                            {slot.startTime}–{slot.endTime}
+                                        </Text>
+                                    </Pressable>
+                                );
+                            })}
+                        </View>
+                    )}
+                    {creditsTotal > 0 && (
+                        <Text style={styles.small}>{creditsTotal} prepaid sessions available</Text>
+                    )}
+                </View>
             </ScrollView>
 
             <View style={styles.footer}>
@@ -207,9 +220,15 @@ export default function ClientTrainerScreen ({ route, navigation }) {
 }
 
 const makeStyles = (c) => StyleSheet.create({
+    rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+    divided: { borderTopWidth: 1, borderTopColor: c.border, paddingTop: 12 },
+    times: { gap: 10 },
+    small: { fontSize: 12, color: c.textMuted },
+    link: { color: c.accent, fontSize: 13 },
+    ratingRow: { flexDirection: "row", alignItems: "center", gap: 4 },
     screen: { flex: 1 },
     center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
-    container: { padding: 16, gap: 12 },
+    container: { padding: 16, gap: 14 },
 
     card: {
         backgroundColor: c.surface,
@@ -230,8 +249,9 @@ const makeStyles = (c) => StyleSheet.create({
     sectionTitle: { color: c.text, fontSize: 16, fontWeight: "700", marginTop: 4 },
     slots: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     slot: {
+        width: "48.5%",
+        alignItems: "center",
         paddingVertical: 10,
-        paddingHorizontal: 14,
         borderRadius: 8,
         borderWidth: 1,
         borderColor: c.borderStrong,
@@ -242,7 +262,8 @@ const makeStyles = (c) => StyleSheet.create({
     textOnDark: { color: c.onPrimary },
 
     footer: {
-        padding: 16,
+        paddingHorizontal: 16,
+        paddingVertical: 10,
         gap: 8,
         borderTopWidth: 1,
         borderTopColor: c.border,

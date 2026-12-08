@@ -82,6 +82,9 @@ const RATE_LIMITS = {
     sendPasswordReset: { max: 10, seconds: 3600 },
     changeUserEmail: { max: 20, seconds: 3600 },
     createUser: { max: 20, seconds: 3600 },
+    saveReview: { max: 20, seconds: 3600 },
+    deleteReview: { max: 20, seconds: 3600 },
+    replyReview: { max: 20, seconds: 3600 },
 };
 
 const GMAIL_USER = defineSecret("GMAIL_USER");

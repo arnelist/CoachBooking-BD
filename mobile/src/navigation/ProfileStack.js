@@ -8,11 +8,12 @@ import ClientMyPackagesScreen from "../screens/ClientMyPackagesScreen";
 import HelpScreen from "../screens/HelpScreen";
 import NewTicketScreen from "../screens/NewTicketScreen";
 import TicketScreen from "../screens/TicketScreen";
+import TrainerReviewsScreen from "../screens/TrainerReviewsScreen";
 
 const Stack = createNativeStackNavigator();
 
 //Profile tab: profile -> notifications, settings
-function createProfileStack(ProfileScreen, EditScreen, PackagesScreen) {
+function createProfileStack(ProfileScreen, EditScreen, PackagesScreen, ReviewsScreen) {
     return function ProfileStack() {
         return (
             <Stack.Navigator>
@@ -28,10 +29,13 @@ function createProfileStack(ProfileScreen, EditScreen, PackagesScreen) {
                 {PackagesScreen && (
                     <Stack.Screen name="MyPackages" component={PackagesScreen} options={{ title: "My packages" }} />
                 )}
+                {ReviewsScreen && (
+                    <Stack.Screen name="MyReviews" component={ReviewsScreen} options={{ title: "My reviews" }} />
+                )}
             </Stack.Navigator>
         );
     };
 }
 
 export const ClientProfileStack = createProfileStack(ClientProfileScreen, undefined, ClientMyPackagesScreen);
-export const TrainerProfileStack = createProfileStack(TrainerProfileScreen, TrainerEditProfileScreen);
+export const TrainerProfileStack = createProfileStack(TrainerProfileScreen, TrainerEditProfileScreen, undefined, TrainerReviewsScreen);
