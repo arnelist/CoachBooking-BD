@@ -1,26 +1,24 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { FieldValue } = require("firebase-admin/firestore");
 const { db, STRIPE_SECRET_KEY, CURRENCY, MIN_PAYMENT_CENTS } = require("./lib/config");
-const { stripe, requireRole, requireVerifiedEmail, requireText } = require("./lib/helpers");
+const { stripe, requireRole, requireVerifiedEmail, requireText, failIf } = require("./lib/helpers");
 const { packageOffers, findOffer, customOffer } = require("./lib/packages");
 const { enforceRateLimit } = require("./lib/rateLimit");
 
 async function approvedTrainer(trainerId) {
     const trainer = (await db.doc(`trainers/${trainerId}`).get()).data();
-    if (!trainer || trainer.status !== "approved" || !trainer.active || !trainer.packagesEnabled) {
-        throw new HttpsError("failed-precondition", "This trainer does not sell packages.");
-    }
+    failIf(!trainer || trainer.status !== "approved" || !trainer.active || !trainer.packagesEnabled, "failed-precondition", "This trainer does not sell packages.");
     return trainer;
 }
 
 //The app shows prices that the server calculated
 exports.getPackageOffers = onCall(async (request) => {
-    if (!request.auth) throw new HttpsError("unauthenticated", "Please log in again.");
+    failIf(!request.auth, "unauthenticated", "Please log in again.");
     const trainerId = requireText(request.data?.trainerId, "Trainer", 128);
     const trainer = await approvedTrainer(trainerId);
     //With a cart the app also gets the price of the client's own bundle
     const custom = request.data?.cart === undefined ? null : customOffer(trainer.hourlyRateCents, request.data.cart);
-    if (request.data?.cart !== undefined && !custom) throw new HttpsError("invalid-argument", "This bundle is not valid.");
+    failIf(request.data?.cart !== undefined && !custom, "invalid-argument", "This bundle is not valid.");
     return { offers: packageOffers(trainer.hourlyRateCents), custom };
 });
 
@@ -36,9 +34,7 @@ exports.createPackagePurchase = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (
     const offer = cart !== undefined
         ? customOffer(trainer.hourlyRateCents, cart)
         : findOffer(trainer.hourlyRateCents, requireText(request.data?.offerKey, "Package", 40));
-    if (!offer || offer.priceCents < MIN_PAYMENT_CENTS) {
-        throw new HttpsError("invalid-argument", "This package is not available.");
-    }
+    failIf(!offer || offer.priceCents < MIN_PAYMENT_CENTS, "invalid-argument", "This package is not available.");
 
     const packageRef = db.collection("creditPackages").doc();
     try {
@@ -68,14 +64,10 @@ exports.createPackagePurchase = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (
 //The trainer switches package sales on or off. Packages that are already bought stay valid
 exports.setPackagesEnabled = onCall(async (request) => {
     const uid = requireRole(request, "trainer", "Only trainers can change this.");
-    if (typeof request.data?.enabled !== "boolean") {
-        throw new HttpsError("invalid-argument", "Enabled must be true or false.");
-    }
+    failIf(typeof request.data?.enabled !== "boolean", "invalid-argument", "Enabled must be true or false.");
     const trainerRef = db.doc(`trainers/${uid}`);
     const trainer = (await trainerRef.get()).data();
-    if (!trainer || trainer.status !== "approved") {
-        throw new HttpsError("failed-precondition", "Only approved trainers can sell packages.");
-    }
+    failIf(!trainer || trainer.status !== "approved", "failed-precondition", "Only approved trainers can sell packages.");
     await trainerRef.update({ packagesEnabled: request.data.enabled, updatedAt: FieldValue.serverTimestamp() });
     return { ok: true };
 });

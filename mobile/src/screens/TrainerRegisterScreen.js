@@ -12,6 +12,7 @@ import StepProgress from "../components/StepProgress";
 import * as DocumentPicker from "expo-document-picker";
 import { uploadTrainerCv, deleteFile } from "../services/storage";
 import Select from "../components/Select";
+import { commonStyles } from "../theme/commonStyles";
 
 const STEPS = ["Account Info", "About", "Location & Price"];
 const ACCOUNT_ERRORS = ["auth/email-already-in-use", "auth/invalid-email", "auth/weak-password"];
@@ -355,6 +356,7 @@ export default function TrainerRegisterScreen({ navigation }) {
 }
 
 const makeStyles = (c) => StyleSheet.create({
+    ...commonStyles(c),
   container:
   { 
       flexGrow: 1, 
@@ -370,16 +372,6 @@ const makeStyles = (c) => StyleSheet.create({
       textAlign: "center", 
       marginBottom: 16 
   },
-  input: 
-  { 
-      color: c.text,
-      borderWidth: 1, 
-      borderColor: c.borderStrong, 
-      borderRadius: 8, 
-      padding: 12, 
-      fontSize: 16 
-  },
-  error: { color: c.danger },
   buttonRow: { flexDirection: "row", gap: 12, marginTop: 8 },
   button: {
     flex: 1,
@@ -392,14 +384,7 @@ const makeStyles = (c) => StyleSheet.create({
   },
   buttonPrimary: { backgroundColor: c.primary },
   buttonSecondary: { backgroundColor: c.surface },
-  buttonText: { color: c.onPrimary, fontWeight: "600", fontSize: 16 },
   buttonSecondaryText: { color: c.text, fontWeight: "600", fontSize: 16 },
-  link: 
-  { 
-    textAlign: "center", 
-    color: c.accent, 
-    marginTop: 8 
-  },
   fileButton: {
   borderWidth: 1,
   borderStyle: "dashed",

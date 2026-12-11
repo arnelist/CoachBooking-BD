@@ -10,6 +10,13 @@ function requireRole(request, role, message) {
     return request.auth.uid;
 }
 
+//Administrator actions check the live profile too: a demoted or deleted administrator keeps a valid token for about an hour
+async function requireAdmin(request, message) {
+    const uid = requireRole(request, "admin", message);
+    if ((await db.doc(`users/${uid}`).get()).data()?.role !== "admin") throw new HttpsError("permission-denied", message);
+    return uid;
+}
+
 //Delete many documents, BulkWriter splits them into batches itself
 async function deleteDocs(docs) {
     const writer = db.bulkWriter();
@@ -76,4 +83,12 @@ function requireText(value, label, maxLength, optional = false) {
     return text;
 }
 
-module.exports = { stripe, todayInVilnius, checkInSignature, deleteDocs, isChatOpen, requireRole, requireVerifiedEmail, vilniusTime, distanceMeters, requireText };
+//A non-empty string, such as a document ID sent by the app
+const isId = (value) => typeof value === "string" && value !== "";
+
+//Throw an HttpsError when the condition is true
+function failIf(condition, code, message) {
+    if (condition) throw new HttpsError(code, message);
+}
+
+module.exports = { failIf, isId, stripe, todayInVilnius, checkInSignature, deleteDocs, isChatOpen, requireRole, requireAdmin, requireVerifiedEmail, vilniusTime, distanceMeters, requireText };

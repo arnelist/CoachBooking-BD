@@ -8,6 +8,7 @@ import { useNotifications } from "../hooks/useNotifications";
 import { useCreditPackages } from "../hooks/useCreditPackages";
 import { countCredits } from "../utils/packages";
 import Avatar from "../components/Avatar";
+import { commonStyles } from "../theme/commonStyles";
 
 export default function ClientProfileScreen({ navigation }) {
     const { colors } = useTheme();
@@ -27,10 +28,10 @@ export default function ClientProfileScreen({ navigation }) {
             </View>
         </View>
 
-        <ListItem title="My packages" subtitle="Prepaid sessions" meta={credits > 0 ? String(credits) : undefined} onPress={() => navigation.navigate("MyPackages")} />
-        <ListItem title="Notifications" subtitle="Reservations, messages and reminders" meta={unreadCount > 0 ? String(unreadCount) : undefined} onPress={() => navigation.navigate("Notifications")} />
-        <ListItem title="Settings" subtitle="Appearance and password" onPress={() => navigation.navigate("Settings")} />
-        <ListItem title="Help" subtitle="Contact support or report a problem" onPress={() => navigation.navigate("Help")} />
+        <ListItem icon="cube-outline" title="My packages" subtitle="Prepaid sessions" meta={credits > 0 ? String(credits) : undefined} onPress={() => navigation.navigate("MyPackages")} />
+        <ListItem icon="notifications-outline" title="Notifications" subtitle="Reservations, messages and reminders" meta={unreadCount > 0 ? String(unreadCount) : undefined} onPress={() => navigation.navigate("Notifications")} />
+        <ListItem icon="settings-outline" title="Settings" subtitle="Appearance and password" onPress={() => navigation.navigate("Settings")} />
+        <ListItem icon="help-circle-outline" title="Help" subtitle="Contact support or report a problem" onPress={() => navigation.navigate("Help")} />
 
         <Pressable style={styles.button} onPress={() => logOut()}>
             <Text style={styles.buttonText}>Log out</Text>
@@ -40,9 +41,9 @@ export default function ClientProfileScreen({ navigation }) {
 }
 
 const makeStyles = (c) => StyleSheet.create({
+    ...commonStyles(c),
     container: { padding: 16, gap: 8 },
     name: { color: c.text, fontSize: 24, fontWeight: "700" },
-    muted: { color: c.textMuted },
     button: {
         marginTop: 16,
         padding: 14,

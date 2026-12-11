@@ -6,6 +6,7 @@ import { useMyReviews } from "../hooks/useMyReviews";
 import { saveReview, deleteReview } from "../services/reviews";
 import { authErrorMessage } from "../utils/authErrors";
 import Stars from "../components/Stars";
+import { commonStyles } from "../theme/commonStyles";
 
 const MAX_COMMENT = 500;
 
@@ -104,6 +105,7 @@ function ReviewForm({ route, navigation, review }) {
 }
 
 const makeStyles = (c) => StyleSheet.create({
+    ...commonStyles(c),
     container: { padding: 16, gap: 12 },
     title: { fontSize: 18, fontWeight: "700", color: c.text },
     text: { color: c.text },
@@ -119,5 +121,4 @@ const makeStyles = (c) => StyleSheet.create({
     dangerText: { color: c.danger, fontWeight: "600" },
     reply: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: 8, padding: 12, gap: 4 },
     replyTitle: { fontWeight: "700", color: c.text },
-    disabled: { opacity: 0.4 },
 });

@@ -1,7 +1,8 @@
 //Calendar file for one session. The UID is the reservation ID, so a rescheduled session
 //updates the same calendar event instead of creating a second one
 const stamp = (date) => date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-const escape = (text) => text.replace(/[\\,;]/g, "\\$&");
+//Line breaks are removed: they would start a new line (and a new property) in the file
+const escape = (text) => text.replace(/[\r\n]+/g, " ").replace(/[\\,;]/g, "\\$&");
 
 function buildIcs({ reservationId, startAt, endAt, summary, location }) {
     return [

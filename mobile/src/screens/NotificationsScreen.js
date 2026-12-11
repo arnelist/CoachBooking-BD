@@ -7,6 +7,7 @@ import { useNotifications } from "../hooks/useNotifications";
 import { deleteAllNotifications, deleteNotification, markAllAsRead, markAsRead } from "../services/notificationsInbox";
 import { formatMessageTime } from "../utils/dates";
 import { openNotification } from "../services/notifications";
+import { commonStyles } from "../theme/commonStyles";
 
 //In-app notification inbox: tap marks as read, long press deletes
 export default function NotificationsScreen() {
@@ -93,6 +94,7 @@ export default function NotificationsScreen() {
 }
 
 const makeStyles = (c) => StyleSheet.create({
+    ...commonStyles(c),
     center: { flex: 1, alignItems: "center", justifyContent: "center" },
     list: { padding: 16, gap: 10 },
     muted: { color: c.textMuted, textAlign: "center", marginTop: 24 },
@@ -110,7 +112,6 @@ const makeStyles = (c) => StyleSheet.create({
         borderColor: c.border,
         padding: 16,
     },
-    pressed: { opacity: 0.6 },
     dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: "transparent" },
     dotUnread: { backgroundColor: c.accent },
     text: { flex: 1, gap: 2 },

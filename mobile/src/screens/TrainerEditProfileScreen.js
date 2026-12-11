@@ -5,6 +5,7 @@ import { useTheme } from "../context/ThemeContext";
 import { updateTrainerProfile } from "../services/trainers";
 import { parsePriceToCents } from "../utils/price";
 import { authErrorMessage } from "../utils/authErrors";
+import { commonStyles } from "../theme/commonStyles";
 
 export default function TrainerEditProfileScreen({ navigation }) {
     const { colors } = useTheme();
@@ -74,6 +75,7 @@ export default function TrainerEditProfileScreen({ navigation }) {
 }
 
 const makeStyles = (c) => StyleSheet.create({
+    ...commonStyles(c),
     container: { padding: 16, gap: 8 },
     label: { fontSize: 13, fontWeight: "600", color: c.textMuted, marginTop: 4 },
     input: {
@@ -86,7 +88,5 @@ const makeStyles = (c) => StyleSheet.create({
         backgroundColor: c.surface,
     },
     multiline: { minHeight: 90, textAlignVertical: "top" },
-    error: { color: c.danger },
     button: { backgroundColor: c.primary, padding: 14, borderRadius: 8, alignItems: "center", marginTop: 12 },
-    buttonText: { color: c.onPrimary, fontWeight: "600", fontSize: 16 },
 });

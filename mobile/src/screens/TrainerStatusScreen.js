@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
 import { useAuth } from "../context/AuthContext";
 import { logOut } from "../services/auth";
+import { commonStyles } from "../theme/commonStyles";
 
 export default function TrainerStatusScreen() {
     const { colors } = useTheme();
@@ -38,9 +39,8 @@ export default function TrainerStatusScreen() {
 }
 
 const makeStyles = (c) => StyleSheet.create({
+    ...commonStyles(c),
   container: { flex: 1, justifyContent: "center", padding: 24, gap: 16 },
   title: { color: c.text, fontSize: 24, fontWeight: "700", textAlign: "center" },
   message: { fontSize: 16, textAlign: "center", color: c.textSecondary },
-  button: { backgroundColor: c.primary, padding: 14, borderRadius: 8, alignItems: "center" },
-  buttonText: { color: c.onPrimary, fontWeight: "600", fontSize: 16 },
 });

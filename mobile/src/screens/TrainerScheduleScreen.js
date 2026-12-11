@@ -8,26 +8,20 @@ import { useAuth } from "../context/AuthContext";
 import Select from "../components/Select";
 import { createTimeslot, deleteTimeslot } from "../services/timeslots";
 import { getNextDays, minutesToTime, nowMinutes, timeToMinutes, toDate } from "../utils/dates";
+import { START_OPTIONS, DURATION_OPTIONS } from "../utils/slots";
+import { useNavigation } from "@react-navigation/native";
 import { authErrorMessage } from "../utils/authErrors";
 import DayPicker from "../components/DayPicker";
 import { isOnline, OFFLINE_MESSAGE } from "../utils/network";
+import { commonStyles } from "../theme/commonStyles";
 
 const DAYS_AHEAD = 7;
-const FIRST_START = 6 * 60;
-const LAST_START = 23 * 60;
-const STEP = 30;
-
-const ALL_START_OPTIONS = [];
-for (let m = FIRST_START; m <= LAST_START; m += STEP) {
-    ALL_START_OPTIONS.push({ value: minutesToTime(m), label: minutesToTime(m) });
-}
-
-const DURATION_OPTIONS = [30, 45, 60, 90, 120].map((min) => ({ value: min, label: `${min} min` }));
-
 const STATUS = {
     free: { label: "Free", tone: "success" },
     held: { label: "Payment pending", tone: "warning" },
     booked: { label: "Booked", tone: "info" },
+    offered: { label: "Offered from waitlist", tone: "warning" },
+    proposed: { label: "Proposed to client", tone: "warning" },
     past: { label: "Past", tone: "neutral" },
 };
 
@@ -41,6 +35,7 @@ export default function TrainerScheduleScreen() {
     const { colors } = useTheme();
     const styles = useMemo(() => makeStyles(colors), [colors]);
     const { user, trainer } = useAuth();
+    const navigation = useNavigation();
     const days = useMemo(() => getNextDays(DAYS_AHEAD), []);
     const [selectedDay, setSelectedDay] = useState(days[0].key);
     const [slots, setSlots] = useState([]);
@@ -76,9 +71,9 @@ export default function TrainerScheduleScreen() {
     //Do not show past days
     const isToday = selectedDay === days[0].key;
     const startOptions = useMemo(() => {
-        if (!isToday) return ALL_START_OPTIONS;
+        if (!isToday) return START_OPTIONS;
         const minutesNow = nowMinutes();
-        return ALL_START_OPTIONS.filter((o) => timeToMinutes(o.value) > minutesNow);
+        return START_OPTIONS.filter((o) => timeToMinutes(o.value) > minutesNow);
     }, [isToday]);
 
     const endTime = startTime ? minutesToTime(timeToMinutes(startTime) + duration) : null;
@@ -145,6 +140,14 @@ export default function TrainerScheduleScreen() {
 
     return (
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+            <Pressable style={styles.templateLink} onPress={() => navigation.navigate("ScheduleTemplate")}>
+                <View style={styles.templateText}>
+                    <Text style={styles.sectionTitle}>Weekly template</Text>
+                    <Text style={styles.muted}>Create your slots automatically every week</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+            </Pressable>
+
             <DayPicker days={days} value={selectedDay} onChange={selectDay} />
 
             <View style={styles.card}>
@@ -206,6 +209,7 @@ export default function TrainerScheduleScreen() {
 }
 
 const makeStyles = (c) => StyleSheet.create({
+    ...commonStyles(c),
     container: { padding: 16, gap: 12 },
     card: {
         backgroundColor: c.surface,
@@ -215,14 +219,13 @@ const makeStyles = (c) => StyleSheet.create({
         padding: 16,
         gap: 12,
     },
+    templateLink: {
+        flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: c.surface,
+        borderRadius: 10, borderWidth: 1, borderColor: c.border, padding: 14,
+    },
+    templateText: { flex: 1, gap: 2 },
     sectionTitle: { color: c.text, fontSize: 16, fontWeight: "700" },
-    muted: { color: c.textMuted },
-    error: { color: c.danger },
-
-    button: { backgroundColor: c.primary, padding: 14, borderRadius: 8, alignItems: "center" },
     buttonDisabled: { opacity: 0.6 },
-    buttonText: { color: c.onPrimary, fontWeight: "600", fontSize: 16 },
-
     slot: {
         flexDirection: "row",
         alignItems: "center",

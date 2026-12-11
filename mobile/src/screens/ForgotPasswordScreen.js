@@ -4,6 +4,7 @@ import { Text, TextInput, Pressable, ActivityIndicator, KeyboardAvoidingView, Pl
 import { sendPasswordResetEmail } from 'firebase/auth';
 import { auth } from '../services/firebase';
 import { authErrorMessage } from '../utils/authErrors';
+import { commonStyles } from "../theme/commonStyles";
 
 export default function ForgotPasswordScreen({ navigation }) {
     const { colors } = useTheme();
@@ -56,6 +57,7 @@ export default function ForgotPasswordScreen({ navigation }) {
 }
 
 const makeStyles = (c) => StyleSheet.create({
+    ...commonStyles(c),
     container:
     { 
         flex: 1, 
@@ -75,34 +77,5 @@ const makeStyles = (c) => StyleSheet.create({
     { 
         color: c.textMuted, 
         textAlign: 'center' 
-    },
-    input: 
-    { 
-        color: c.text,
-        borderWidth: 1, 
-        borderColor: c.borderStrong, 
-        borderRadius: 8, 
-        padding: 12, 
-        fontSize: 16 
-    },
-    error: { color: c.danger },
-    button: 
-    { 
-        backgroundColor: c.primary, 
-        padding: 14, 
-        borderRadius: 8, 
-        alignItems: "center" 
-    },
-    buttonText: 
-    { 
-        color: c.onPrimary, 
-        fontWeight: "600", 
-        fontSize: 16 
-    },
-    link: 
-    { 
-        textAlign: "center", 
-        color: c.accent, 
-        marginTop: 8 
     },
 });

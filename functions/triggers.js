@@ -3,6 +3,7 @@ const { db, GMAIL_USER, GMAIL_APP_PASSWORD } = require("./lib/config");
 const { notify } = require("./lib/notify");
 const { sessionDetails, sessionCalendar } = require("./lib/email");
 const { FieldValue } = require("firebase-admin/firestore");
+const { offerNext } = require("./lib/waitlist");
 
 //Functions that send emails need the mail account
 const EMAIL_SECRETS = [GMAIL_USER, GMAIL_APP_PASSWORD];
@@ -41,6 +42,12 @@ exports.onReservationChange = onDocumentUpdated({ document: "reservations/{id}",
     if (before.status === "pending" && after.status === "confirmed") {
         await notifyBooked(reservationId, after);
     }
+    //The trainer sees the client's photo only while they have a booking together
+    if (["cancelled", "trainerNoShow"].includes(after.status) && before.status !== after.status) {
+        const active = await db.collection("reservations").where("clientId", "==", after.clientId)
+            .where("trainerId", "==", after.trainerId).where("status", "in", ["confirmed", "checkedIn", "completed", "noShow"]).limit(1).get();
+        if (active.empty) await db.doc(`photoAccess/${after.clientId}_${after.trainerId}`).delete();
+    }
     if (before.status === "confirmed" && after.status === "cancelled") {
         const byTrainer = !!after.cancelReason;
         const by = after.cancelledBy === "admin" ? "The administrator" : after.trainerName;
@@ -66,10 +73,10 @@ exports.onReservationChange = onDocumentUpdated({ document: "reservations/{id}",
     if (after.status === "confirmed" && (before.date !== after.date || before.startTime !== after.startTime)) {
         await notify(after.clientId, {
             id: `moved_${event.id}`, kind: "reservation",
-            title: "Training moved", body: `${after.trainerName}: new time ${when}`, data,
+            title: "New time confirmed", body: `${after.trainerName}: ${when}`, data,
             email: {
                 subject: "Your training was moved",
-                text: `Your trainer moved the session. The new time:\n\n${sessionDetails(after)}`,
+                text: `You accepted the new time. Your session now takes place:\n\n${sessionDetails(after)}`,
                 ics: sessionCalendar(reservationId, after),
             },
         });
@@ -115,4 +122,11 @@ exports.onPaymentRefunded = onDocumentUpdated("payments/{id}", async (event) => 
 exports.onReservationCreated = onDocumentCreated({ document: "reservations/{id}", secrets: EMAIL_SECRETS }, async (event) => {
     const r = event.data.data();
     if (r.status === "confirmed") await notifyBooked(event.params.id, r);
+});
+
+//A taken time became free again (cancellation, expired hold, rescheduling): the waitlist gets it first
+exports.onTimeslotFreed = onDocumentUpdated("timeslots/{id}", async (event) => {
+    const before = event.data.before.data();
+    const after = event.data.after.data();
+    if (["held", "booked", "proposed"].includes(before.status) && after.status === "free") await offerNext(event.params.id);
 });

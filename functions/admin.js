@@ -6,7 +6,7 @@ const { refundReservation } = require("./lib/payments");
 const { cancelConfirmedReservation } = require("./lib/holds");
 const { removeTrainerData } = require("./lib/trainers");
 const { removeClientData } = require("./lib/clients");
-const { requireRole } = require("./lib/helpers");
+const { requireAdmin, failIf, isId } = require("./lib/helpers");
 const { audit } = require("./lib/audit");
 const { getStorage } = require("firebase-admin/storage");
 const { enforceRateLimit } = require("./lib/rateLimit");
@@ -19,20 +19,17 @@ const requiredText = (value, max) => typeof value === "string" && value.trim() !
 exports.deleteTrainer = onCall(
     { secrets: [STRIPE_SECRET_KEY], timeoutSeconds: 300 },
     async (request) => {
-        const adminId = requireRole(request, "admin", "Only administrators can delete trainers.");
+        const adminId = await requireAdmin(request, "Only administrators can delete trainers.");
+        await enforceRateLimit(adminId, "deleteTrainer");
         const trainerId = request.data?.trainerId;
-        if (typeof trainerId !== "string" || trainerId === "") {
-            throw new HttpsError("invalid-argument", "Trainer is missing.");
-        }
+        failIf(!isId(trainerId), "invalid-argument", "Trainer is missing.");
 
         const [trainerSnap, userSnap] = await Promise.all([
             db.doc(`trainers/${trainerId}`).get(),
             db.doc(`users/${trainerId}`).get(),
         ]);
         //Also works when a previous attempt deleted only part of the data
-        if (!trainerSnap.exists && userSnap.data()?.role !== "trainer") {
-            throw new HttpsError("not-found", "Trainer not found.");
-        }
+        failIf(!trainerSnap.exists && userSnap.data()?.role !== "trainer", "not-found", "Trainer not found.");
 
         const refundedPackageCents = await removeTrainerData(trainerId, { adminId, action: "trainer.delete" });
         try {
@@ -56,19 +53,16 @@ exports.deleteTrainer = onCall(
 exports.setUserRole = onCall(
     { secrets: [STRIPE_SECRET_KEY], timeoutSeconds: 300 },
     async (request) => {
-        const adminId = requireRole(request, "admin", "Only administrators can change roles.");
+        const adminId = await requireAdmin(request, "Only administrators can change roles.");
+        await enforceRateLimit(adminId, "setUserRole");
         const { userId, role } = request.data ?? {};
-        if (typeof userId !== "string" || userId === "" || !["admin", "client"].includes(role)) {
-            throw new HttpsError("invalid-argument", "User or role is invalid.");
-        }
-        if (userId === adminId) throw new HttpsError("failed-precondition", "You cannot change your own role.");
+        failIf(!isId(userId) || !["admin", "client"].includes(role), "invalid-argument", "User or role is invalid.");
+        failIf(userId === adminId, "failed-precondition", "You cannot change your own role.");
 
         const userRef = db.doc(`users/${userId}`);
         const from = (await userRef.get()).data()?.role;
-        if (!from) throw new HttpsError("not-found", "User not found.");
-        if (from === role || (role === "client" && from !== "admin")) {
-            throw new HttpsError("failed-precondition", "This role change is not allowed.");
-        }
+        failIf(!from, "not-found", "User not found.");
+        failIf(from === role || (role === "client" && from !== "admin"), "failed-precondition", "This role change is not allowed.");
 
         let refundedPackageCents = 0;
         if (from === "trainer") {
@@ -92,17 +86,14 @@ exports.setUserRole = onCall(
 exports.adminRefund = onCall(
     { secrets: [STRIPE_SECRET_KEY], timeoutSeconds: 120 },
     async (request) => {
-        const adminId = requireRole(request, "admin", "Only administrators can refund payments.");
+        const adminId = await requireAdmin(request, "Only administrators can refund payments.");
+        await enforceRateLimit(adminId, "adminRefund");
         const { reservationId, reason } = request.data ?? {};
-        if (typeof reservationId !== "string" || reservationId === "" || !requiredText(reason, 200)) {
-            throw new HttpsError("invalid-argument", "Reservation and reason are required.");
-        }
+        failIf(!isId(reservationId) || !requiredText(reason, 200), "invalid-argument", "Reservation and reason are required.");
 
         const reservation = (await db.doc(`reservations/${reservationId}`).get()).data();
-        if (!reservation) throw new HttpsError("not-found", "Reservation not found.");
-        if (reservation.paymentStatus !== "paid") {
-            throw new HttpsError("failed-precondition", "There is no paid amount to refund.");
-        }
+        failIf(!reservation, "not-found", "Reservation not found.");
+        failIf(!["paid", "credit"].includes(reservation.paymentStatus), "failed-precondition", "There is no payment or credit to return.");
 
         if (reservation.status === "confirmed" && reservation.startAt.toMillis() > Date.now()) {
             await cancelConfirmedReservation(reservationId, () => {}, { cancelledBy: "admin", cancelReason: reason.trim() });
@@ -120,9 +111,10 @@ exports.adminRefund = onCall(
 
 //Moderation: the administrator removes an inappropriate profile photo
 exports.removeProfilePhoto = onCall(async (request) => {
-    const adminId = requireRole(request, "admin", "Only administrators can remove photos.");
+    const adminId = await requireAdmin(request, "Only administrators can remove photos.");
+    await enforceRateLimit(adminId, "removeProfilePhoto");
     const userId = request.data?.userId;
-    if (typeof userId !== "string" || userId === "") throw new HttpsError("invalid-argument", "User is missing.");
+    failIf(!isId(userId), "invalid-argument", "User is missing.");
     await getStorage().bucket().file(`avatars/${userId}/avatar.jpg`).delete({ ignoreNotFound: true });
     await audit({ actorId: adminId, action: "photo.remove", targetType: "user", targetId: userId });
     return { ok: true };
@@ -130,22 +122,27 @@ exports.removeProfilePhoto = onCall(async (request) => {
 
 const userIdOf = (request) => {
     const userId = request.data?.userId;
-    if (typeof userId !== "string" || userId === "") throw new HttpsError("invalid-argument", "User is missing.");
+    failIf(!isId(userId), "invalid-argument", "User is missing.");
     return userId;
+};
+//Another administrator's account is not changed from here (an e-mail change plus verification would take it over)
+const refuseAdmin = (user, adminId) => {
+    failIf(user.customClaims?.role === "admin" && user.uid !== adminId, "permission-denied", "Administrator accounts cannot be changed here.");
 };
 const authUser = (userId) => getAuth().getUser(userId).catch(() => { throw new HttpsError("not-found", "User not found."); });
 
 exports.verifyUserEmail = onCall(async (request) => {
-    const adminId = requireRole(request, "admin", "Only administrators can verify emails.");
+    const adminId = await requireAdmin(request, "Only administrators can verify emails.");
+    await enforceRateLimit(adminId, "verifyUserEmail");
     const userId = userIdOf(request);
-    await authUser(userId);
+    refuseAdmin(await authUser(userId), adminId);
     await getAuth().updateUser(userId, { emailVerified: true });
     await audit({ actorId: adminId, action: "user.verify", targetType: "user", targetId: userId });
     return { ok: true };
 });
 
 exports.sendPasswordReset = onCall({ secrets: [GMAIL_USER, GMAIL_APP_PASSWORD] }, async (request) => {
-    const adminId = requireRole(request, "admin", "Only administrators can send password resets.");
+    const adminId = await requireAdmin(request, "Only administrators can send password resets.");
     const userId = userIdOf(request);
     await enforceRateLimit(adminId, "sendPasswordReset");
     const user = await authUser(userId);
@@ -164,19 +161,18 @@ exports.sendPasswordReset = onCall({ secrets: [GMAIL_USER, GMAIL_APP_PASSWORD] }
 });
 
 exports.changeUserEmail = onCall(async (request) => {
-    const adminId = requireRole(request, "admin", "Only administrators can change emails.");
+    const adminId = await requireAdmin(request, "Only administrators can change emails.");
     const userId = userIdOf(request);
     const email = typeof request.data?.email === "string" ? request.data.email.trim().toLowerCase() : "";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
-        throw new HttpsError("invalid-argument", "Enter a valid email address.");
-    }
-    if (userId === adminId) throw new HttpsError("failed-precondition", "You cannot change your own email here.");
+    failIf(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254, "invalid-argument", "Enter a valid email address.");
+    failIf(userId === adminId, "failed-precondition", "You cannot change your own email here.");
     await enforceRateLimit(adminId, "changeUserEmail");
 
     const user = await authUser(userId);
-    if (user.email === email) throw new HttpsError("failed-precondition", "This is already the user's email.");
+    refuseAdmin(user, adminId);
+    failIf(user.email === email, "failed-precondition", "This is already the user's email.");
     const taken = await getAuth().getUserByEmail(email).then(() => true, () => false);
-    if (taken) throw new HttpsError("already-exists", "This email is already in use.");
+    failIf(taken, "already-exists", "This email is already in use.");
 
     await getAuth().updateUser(userId, { email, emailVerified: false });
     await db.doc(`users/${userId}`).update({ email, updatedAt: FieldValue.serverTimestamp() });
@@ -189,15 +185,16 @@ exports.changeUserEmail = onCall(async (request) => {
 });
 
 exports.deleteUser = onCall({ secrets: [STRIPE_SECRET_KEY], timeoutSeconds: 300 }, async (request) => {
-    const adminId = requireRole(request, "admin", "Only administrators can delete users.");
+    const adminId = await requireAdmin(request, "Only administrators can delete users.");
+    await enforceRateLimit(adminId, "deleteUser");
     const userId = userIdOf(request);
-    if (request.data?.confirm !== "DELETE") throw new HttpsError("invalid-argument", "Type DELETE to confirm.");
+    failIf(request.data?.confirm !== "DELETE", "invalid-argument", "Type DELETE to confirm.");
 
-    const role = (await db.doc(`users/${userId}`).get()).data()?.role;
-    if (!role) throw new HttpsError("not-found", "User not found.");
-    if (role !== "client") {
-        throw new HttpsError("failed-precondition", "Only clients can be deleted here. Delete trainers on the Trainers page.");
-    }
+    //A failed earlier attempt can leave the Auth account without a profile: the role is then read from its claims, so the deletion can be repeated
+    const role = (await db.doc(`users/${userId}`).get()).data()?.role
+        ?? (await getAuth().getUser(userId).catch(() => null))?.customClaims?.role;
+    failIf(!role, "not-found", "User not found.");
+    failIf(role !== "client", "failed-precondition", "Only clients can be deleted here. Delete trainers on the Trainers page.");
 
     await removeClientData(userId, { actorId: adminId, action: "user.delete" });
     try {
@@ -210,15 +207,11 @@ exports.deleteUser = onCall({ secrets: [STRIPE_SECRET_KEY], timeoutSeconds: 300 
 });
 
 exports.createUser = onCall({ secrets: [GMAIL_USER, GMAIL_APP_PASSWORD] }, async (request) => {
-    const adminId = requireRole(request, "admin", "Only administrators can create users.");
+    const adminId = await requireAdmin(request, "Only administrators can create users.");
     const { firstName, lastName, role } = request.data ?? {};
     const email = typeof request.data?.email === "string" ? request.data.email.trim().toLowerCase() : "";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
-        throw new HttpsError("invalid-argument", "Enter a valid email address.");
-    }
-    if (!requiredText(firstName, 50) || !requiredText(lastName, 50) || !["client", "admin"].includes(role)) {
-        throw new HttpsError("invalid-argument", "Name and role are required.");
-    }
+    failIf(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254, "invalid-argument", "Enter a valid email address.");
+    failIf(!requiredText(firstName, 50) || !requiredText(lastName, 50) || !["client", "admin"].includes(role), "invalid-argument", "Name and role are required.");
     await enforceRateLimit(adminId, "createUser");
 
     let account;
@@ -229,7 +222,7 @@ exports.createUser = onCall({ secrets: [GMAIL_USER, GMAIL_APP_PASSWORD] }, async
             displayName: `${firstName.trim()} ${lastName.trim()}`,
         });
     } catch (e) {
-        if (e.code === "auth/email-already-exists") throw new HttpsError("already-exists", "This email is already in use.");
+        failIf(e.code === "auth/email-already-exists", "already-exists", "This email is already in use.");
         throw e;
     }
     await db.doc(`users/${account.uid}`).set({

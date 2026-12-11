@@ -5,7 +5,7 @@ import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "../services/firebase";
 import { useAuth } from "../context/AuthContext";
 import * as Location from "expo-location";
-import { cancelReservation, reportTrainerNoShow } from "../services/reservations";
+import { cancelReservation, reportTrainerNoShow, respondReschedule } from "../services/reservations";
 import { openConversation } from "../services/chat";
 import { useConversations } from "../hooks/useConversations";
 import ReservationBadges from "../components/ReservationBadges";
@@ -15,10 +15,15 @@ import { toDateKey } from "../utils/dates";
 import Avatar from "../components/Avatar";
 import { useMyReviews } from "../hooks/useMyReviews";
 import Stars from "../components/Stars";
+import { useWaitlist } from "../hooks/useWaitlist";
+import { leaveWaitlist, declineOffer } from "../services/waitlist";
+import { commonStyles } from "../theme/commonStyles";
 
 const CANCEL_HOURS = 24;
 //Same as TRAINER_NO_SHOW_AFTER_MINUTES on the server
 const TRAINER_NO_SHOW_MINUTES = 15;
+//A client can dispute a no-show for this long after the session (the dispute is a support ticket)
+const DISPUTE_HOURS = 48;
 //pending and expired are unfinished bookings, not shown to the client
 const VISIBLE = ["confirmed", "checkedIn", "noShow", "cancelled", "trainerNoShow", "completed"];
 
@@ -35,6 +40,7 @@ export default function ClientReservationsScreen({ navigation }) {
     const { user, profile } = useAuth();
     const { conversations } = useConversations(user.uid, profile.role);
     const reviews = useMyReviews(user.uid) ?? {};
+    const waitlist = useWaitlist(user.uid);
 
     //Reservations that already have a chat with messages
     const chatIds = useMemo(() => new Set(conversations.map((c) => c.id)), [conversations]);
@@ -82,6 +88,31 @@ export default function ClientReservationsScreen({ navigation }) {
                     : b.startAt.toMillis() - a.startAt.toMillis()
             );
     }, [reservations, tab, now]);
+
+    //Answer to the trainer's proposal of a new time
+    async function handleProposal(item, accept) {
+        try {
+            await respondReschedule(item.id, accept);
+        } catch (e) {
+            Alert.alert("Proposal", authErrorMessage(e));
+        }
+    }
+
+    //Leaving the queue, or declining a time that was offered
+    async function handleLeave(entry) {
+        try {
+            await (entry.status === "offered" ? declineOffer : leaveWaitlist)(entry.timeslotId);
+        } catch (e) {
+            Alert.alert("Waitlist", authErrorMessage(e));
+        }
+    }
+
+    function openOffer(entry) {
+        navigation.navigate("Book", {
+            screen: "Trainer",
+            params: { trainerId: entry.trainerId, name: entry.trainerName, locationName: entry.locationName, date: entry.date, slotId: entry.timeslotId },
+        });
+    }
 
     function canCancel(r) {
         return r.status === "confirmed" && r.startAt.toMillis() - now >= CANCEL_HOURS * 3600 * 1000;
@@ -177,6 +208,28 @@ export default function ClientReservationsScreen({ navigation }) {
                 data={list}
                 keyExtractor={(item) => item.id}
                 contentContainerStyle={styles.list}
+                ListHeaderComponent={tab === "upcoming" && waitlist.length > 0 ? (
+                    <View style={styles.waitlist}>
+                        <Text style={styles.waitlistTitle}>Waitlist</Text>
+                        {waitlist.map((e) => (
+                            <View key={e.id} style={styles.card}>
+                                <Text style={styles.title}>{e.date}, {e.startTime}–{e.endTime}</Text>
+                                <Text style={styles.subtitle}>{e.trainerName} · {e.locationName}</Text>
+                                <Text style={styles.subtitle}>
+                                    {e.status === "offered" ? "This time is available for you. Book it before the offer runs out." : "You will get a notification if this time becomes free."}
+                                </Text>
+                                {e.status === "offered" && (
+                                    <Pressable style={styles.outline} onPress={() => openOffer(e)}>
+                                        <Text style={styles.outlineText}>Book now</Text>
+                                    </Pressable>
+                                )}
+                                <Pressable style={styles.outline} onPress={() => handleLeave(e)}>
+                                    <Text style={styles.outlineText}>{e.status === "offered" ? "Decline" : "Leave waitlist"}</Text>
+                                </Pressable>
+                            </View>
+                        ))}
+                    </View>
+                ) : null}
                 ListEmptyComponent={
                     <Text style={styles.muted}>
                         {error || (tab === "upcoming" ? "No upcoming reservations." : "No past reservations.")}
@@ -235,7 +288,40 @@ export default function ClientReservationsScreen({ navigation }) {
                             </Pressable>
                         )}
 
-                        {item.status === "completed" && (
+                        {item.status === "confirmed" && !!item.proposal && (
+                            <View style={styles.proposal}>
+                                <Text style={styles.title}>Your trainer proposes a new time</Text>
+                                <Text style={styles.subtitle}>
+                                    {item.date} {item.startTime} → {item.proposal.date} {item.proposal.startTime}–{item.proposal.endTime}
+                                </Text>
+                                <Text style={styles.subtitle}>
+                                    Answer by {item.proposal.expiresAt.toDate().toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}. The session stays at the old time until you accept.
+                                </Text>
+                                <View style={styles.proposalButtons}>
+                                    <Pressable style={[styles.outline, styles.flex]} onPress={() => handleProposal(item, true)}>
+                                        <Text style={styles.outlineText}>Accept</Text>
+                                    </Pressable>
+                                    <Pressable style={[styles.outline, styles.flex]} onPress={() => handleProposal(item, false)}>
+                                        <Text style={styles.outlineText}>Keep the old time</Text>
+                                    </Pressable>
+                                </View>
+                            </View>
+                        )}
+
+                        {item.status === "noShow" && now < item.endAt.toMillis() + DISPUTE_HOURS * 3600 * 1000 && (
+                            <Pressable
+                                style={styles.outline}
+                                onPress={() => navigation.navigate("Profile", {
+                                    screen: "NewTicket",
+                                    params: { category: "reservation", reservationId: item.id, subject: `No-show dispute ${item.date} ${item.startTime}` },
+                                    initial: false,
+                                })}
+                            >
+                                <Text style={styles.outlineText}>Dispute the no-show</Text>
+                            </Pressable>
+                        )}
+
+                        {item.status === "completed" && !!item.checkedInAt && (
                             <Pressable
                                 style={styles.outline}
                                 onPress={() => navigation.navigate("Review", { reservationId: item.id, trainerName: item.trainerName })}
@@ -286,9 +372,8 @@ function TabButton({ label, active, onPress }) {
 }
 
 const makeStyles = (c) => StyleSheet.create({
-    screen: { flex: 1 },
+    ...commonStyles(c),
     center: { flex: 1, alignItems: "center", justifyContent: "center" },
-
     tabs: {
         flexDirection: "row",
         backgroundColor: c.surface,
@@ -305,21 +390,14 @@ const makeStyles = (c) => StyleSheet.create({
     tabActive: { borderBottomColor: c.primary },
     tabText: { fontSize: 15, fontWeight: "600", color: c.textFaint },
     tabTextActive: { color: c.text },
-
     list: { padding: 16, gap: 10 },
-    card: {
-        backgroundColor: c.surface,
-        borderRadius: 10,
-        borderWidth: 1,
-        borderColor: c.border,
-        padding: 16,
-        gap: 8,
-    },
-    title: { fontSize: 16, fontWeight: "700", color: c.text },
-    subtitle: { color: c.textMuted },
     hint: { fontSize: 13, color: c.textFaint },
     muted: { color: c.textMuted, textAlign: "center", marginTop: 24 },
-
+    proposal: { gap: 6, padding: 10, borderRadius: 8, backgroundColor: c.surfaceAlt },
+    proposalButtons: { flexDirection: "row", gap: 8 },
+    flex: { flex: 1 },
+    waitlist: { gap: 10, marginBottom: 6 },
+    waitlistTitle: { fontSize: 16, fontWeight: "700", color: c.text },
     outline: {
         borderWidth: 1,
         borderColor: c.primary,
@@ -329,7 +407,6 @@ const makeStyles = (c) => StyleSheet.create({
         marginTop: 4,
     },
     outlineText: { fontWeight: "600", color: c.text },
-    disabled: { opacity: 0.4 },
     person: { flexDirection: "row", alignItems: "center", gap: 12 }, 
     personText: { flex: 1 },
     reviewRow: { flexDirection: "row", alignItems: "center", gap: 8 },

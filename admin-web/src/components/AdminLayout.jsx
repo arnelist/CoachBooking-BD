@@ -47,6 +47,7 @@ export default function AdminLayout() {
         <NavLink to="/users" onClick={() => setResetKey((k) => k + 1)}>Users</NavLink>
         <NavLink to="/locations" onClick={() => setResetKey((k) => k + 1)}>Locations</NavLink>
         <div className="nav-divider" />
+        <NavLink to="/statistics" onClick={() => setResetKey((k) => k + 1)}>Statistics</NavLink>
         <NavLink to="/audit" onClick={() => setResetKey((k) => k + 1)}>Audit log</NavLink>
 
         <div className="sidebar-footer">

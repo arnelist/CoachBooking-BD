@@ -1,19 +1,22 @@
-const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { onCall } = require("firebase-functions/v2/https");
 const { getAuth } = require("firebase-admin/auth");
 const { FieldValue } = require("firebase-admin/firestore");
 const { db, ROLES } = require("./lib/config");
+const { failIf } = require("./lib/helpers");
+const { audit } = require("./lib/audit");
+const { enforceRateLimit } = require("./lib/rateLimit");
 
 //Copies the role from the profile into the login token. The profile role can't be edited by users
 exports.syncRole = onCall(async (request) => {
-    if (!request.auth) throw new HttpsError("unauthenticated", "Please log in again.");
+    failIf(!request.auth, "unauthenticated", "Please log in again.");
     const uid = request.auth.uid;
+    await enforceRateLimit(uid, "syncRole");
 
     const profile = (await db.doc(`users/${uid}`).get()).data();
-    if (!ROLES.includes(profile?.role)) {
-        throw new HttpsError("failed-precondition", "Profile not found.");
-    }
+    failIf(!ROLES.includes(profile?.role), "failed-precondition", "Profile not found.");
     if (request.auth.token.role !== profile.role) {
         await getAuth().setCustomUserClaims(uid, { role: profile.role });
+        await audit({ actorId: uid, action: "role.sync", targetType: "user", targetId: uid, details: { from: request.auth.token.role ?? null, to: profile.role } });
     }
 
     //The address can change through the verification link (typo at registration): the stored copies follow the login

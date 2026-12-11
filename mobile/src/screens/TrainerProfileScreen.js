@@ -12,6 +12,7 @@ import { setPackagesEnabled } from "../services/packages";
 import { authErrorMessage } from "../utils/authErrors";
 import Avatar from "../components/Avatar";
 import { ratingText } from "../utils/reviews";
+import { commonStyles } from "../theme/commonStyles";
 
 export default function TrainerProfileScreen({ navigation }) {
     const { colors } = useTheme();
@@ -68,11 +69,11 @@ export default function TrainerProfileScreen({ navigation }) {
                 </Text>
             </View>
 
-            <ListItem title="Notifications" subtitle="Reservations, messages and reminders" meta={unreadCount > 0 ? String(unreadCount) : undefined} onPress={() => navigation.navigate("Notifications")} />
-            <ListItem title="Edit profile" subtitle="Specialization, education, about, hourly rate" onPress={() => navigation.navigate("EditProfile")} />
-            <ListItem title="My reviews" subtitle={ratingText(trainer)} onPress={() => navigation.navigate("MyReviews")} />
-            <ListItem title="Settings" subtitle="Appearance and password" onPress={() => navigation.navigate("Settings")} />
-            <ListItem title="Help" subtitle="Contact support or report a problem" onPress={() => navigation.navigate("Help")} />
+            <ListItem icon="notifications-outline" title="Notifications" subtitle="Reservations, messages and reminders" meta={unreadCount > 0 ? String(unreadCount) : undefined} onPress={() => navigation.navigate("Notifications")} />
+            <ListItem icon="create-outline" title="Edit profile" subtitle="Specialization, education, about, hourly rate" onPress={() => navigation.navigate("EditProfile")} />
+            <ListItem icon="star-outline" title="My reviews" subtitle={ratingText(trainer)} onPress={() => navigation.navigate("MyReviews")} />
+            <ListItem icon="settings-outline" title="Settings" subtitle="Appearance and password" onPress={() => navigation.navigate("Settings")} />
+            <ListItem icon="help-circle-outline" title="Help" subtitle="Contact support or report a problem" onPress={() => navigation.navigate("Help")} />
 
             <Pressable style={styles.button} onPress={() => logOut()}>
                 <Text style={styles.buttonText}>Log out</Text>
@@ -93,9 +94,9 @@ function Row({ label, value }) {
 }
 
 const makeStyles = (c) => StyleSheet.create({
+    ...commonStyles(c),
     container: { padding: 16, gap: 12 },
     name: { color: c.text, fontSize: 24, fontWeight: "700" },
-    muted: { color: c.textMuted },
     card: {
         backgroundColor: c.surface,
         borderRadius: 10,

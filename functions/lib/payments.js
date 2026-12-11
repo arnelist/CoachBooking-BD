@@ -1,5 +1,5 @@
 const { FieldValue } = require("firebase-admin/firestore");
-const { db } = require("./config");
+const { db, CURRENCY } = require("./config");
 const { stripe } = require("./helpers");
 const { returnCredit } = require("./packages");
 
@@ -9,10 +9,15 @@ async function confirmReservation(intent, reservationId) {
     const paymentRef = db.doc(`payments/${intent.id}`);
 
     const confirmed = await db.runTransaction(async (tx) => {
+        //A repeated webhook: this payment was handled already, nothing is confirmed or refunded again
+        const payment = (await tx.get(paymentRef)).data();
+        if (payment && ["succeeded", "refunded"].includes(payment.status)) return true;
         const reservation = (await tx.get(reservationRef)).data();
         if (!reservation) return false;
         if (reservation.status === "confirmed") return true;
         if (reservation.status !== "pending") return false;
+        //The money must match the price of the reservation, otherwise it is given back
+        if (intent.amount !== reservation.priceCents || intent.currency !== CURRENCY) return false;
 
         const slotRef = db.doc(`timeslots/${reservation.timeslotId}`);
         const slot = (await tx.get(slotRef)).data();
@@ -68,6 +73,8 @@ async function refundReservation(reservationId) {
         await p.ref.update({ status: "refunded" });
     }
 
+    //Only when money was really returned (a credit that went back to its package is not a card refund)
+    if (payments.empty) return;
     await db.doc(`reservations/${reservationId}`).update({
         paymentStatus: "refunded",
         updatedAt: FieldValue.serverTimestamp(),

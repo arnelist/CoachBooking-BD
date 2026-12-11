@@ -5,6 +5,7 @@ import { useTheme } from "../context/ThemeContext";
 import { useTickets } from "../hooks/useTickets";
 import { STATUS_LABELS, categoryLabel } from "../utils/support";
 import ListItem from "../components/ListItem";
+import { commonStyles } from "../theme/commonStyles";
 
 export default function HelpScreen({ navigation }) {
     const { colors } = useTheme();
@@ -38,9 +39,7 @@ export default function HelpScreen({ navigation }) {
 }
 
 const makeStyles = (c) => StyleSheet.create({
+    ...commonStyles(c),
     container: { padding: 16, gap: 8 },
     title: { color: c.text, fontSize: 16, fontWeight: "700", marginTop: 12 },
-    muted: { color: c.textMuted },
-    button: { backgroundColor: c.primary, padding: 14, borderRadius: 8, alignItems: "center" },
-    buttonText: { color: c.onPrimary, fontWeight: "600", fontSize: 16 },
 });

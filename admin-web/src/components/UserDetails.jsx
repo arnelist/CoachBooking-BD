@@ -74,9 +74,10 @@ export default function UserDetails({ user, onClose, onChanged }) {
   }
 
   function refund(r) {
-    const reason = window.prompt(`Refund ${formatPrice(r.priceCents)} for ${r.date} ${r.startTime}?\n\nReason (shown to the client):`);
+    const what = r.paymentStatus === "credit" ? "Return the credit" : `Refund ${formatPrice(r.priceCents)}`;
+    const reason = window.prompt(`${what} for ${r.date} ${r.startTime}?\n\nReason (shown to the client):`);
     if (!reason?.trim()) return;
-    run(() => adminRefundFn({ reservationId: r.id, reason }), "Refund issued.");
+    run(() => adminRefundFn({ reservationId: r.id, reason }), r.paymentStatus === "credit" ? "Credit returned." : "Refund issued.");
   }
 
   function removePhoto() {
@@ -175,8 +176,10 @@ export default function UserDetails({ user, onClose, onChanged }) {
                   )}
                 </td>
                 <td>
-                  {r.paymentStatus === "paid" && (
-                    <button className="btn btn-danger btn-small" disabled={busy} onClick={() => refund(r)}>Refund</button>
+                  {["paid", "credit"].includes(r.paymentStatus) && (
+                    <button className="btn btn-danger btn-small" disabled={busy} onClick={() => refund(r)}>
+                      {r.paymentStatus === "credit" ? "Return credit" : "Refund"}
+                    </button>
                   )}
                 </td>
               </tr>

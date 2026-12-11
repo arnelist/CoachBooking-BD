@@ -4,6 +4,7 @@ const { Timestamp, FieldValue } = require("firebase-admin/firestore");
 const { todayInVilnius, deleteDocs, stripe } = require("./lib/helpers");
 const { refundReservation } = require("./lib/payments");
 const { releaseHold } = require("./lib/holds");
+const { closeOffer, offerNext } = require("./lib/waitlist");
 const { notify } = require("./lib/notify");
 const { sessionDetails } = require("./lib/email");
 
@@ -19,6 +20,33 @@ exports.releaseExpiredHolds = onSchedule(
         //One failing document must not stop the others
         for (const d of snap.docs) {
             await releaseHold(d.id, "timeout").catch((e) => console.error("Release failed", d.id, e));
+        }
+    }
+);
+
+//Every minute, an offer that was not taken goes to the next client in the queue
+exports.expireWaitlistOffers = onSchedule(
+    { schedule: "every 1 minutes", timeZone: "Europe/Vilnius" },
+    async () => {
+        const snap = await db.collection("waitlist").where("status", "==", "offered")
+            .where("offerExpiresAt", "<=", Timestamp.now()).get();
+        for (const d of snap.docs) {
+            const { timeslotId, clientId } = d.data();
+            await closeOffer(timeslotId, clientId, { expiredOnly: true }).catch((e) => console.error("Offer expiry failed", d.id, e));
+        }
+    }
+);
+
+//Every 5 minutes, a time that is free although people are waiting (the trigger failed) is offered now
+exports.retryWaitlistOffers = onSchedule(
+    { schedule: "every 5 minutes", timeZone: "Europe/Vilnius" },
+    async () => {
+        const waiting = await db.collection("waitlist").where("status", "==", "waiting").limit(500).get();
+        const ids = [...new Set(waiting.docs.map((d) => d.data().timeslotId))];
+        if (ids.length === 0) return;
+        const slots = await db.getAll(...ids.map((id) => db.doc(`timeslots/${id}`)));
+        for (const slot of slots.filter((s) => s.data()?.status === "free")) {
+            await offerNext(slot.id).catch((e) => console.error("Waitlist retry failed", slot.id, e));
         }
     }
 );
@@ -42,7 +70,7 @@ exports.retryRefunds = onSchedule(
         const snap = await db
             .collection("reservations")
             .where("status", "in", ["cancelled", "trainerNoShow"])
-            .where("paymentStatus", "==", "paid")
+            .where("paymentStatus", "in", ["paid", "credit"]) //a credit that was not returned is retried too
             .get();
         for (const d of snap.docs) {
             await refundReservation(d.id).catch((e) => console.error("Refund retry failed", d.id, e));
@@ -112,17 +140,17 @@ exports.checkPushReceipts = onSchedule(
     }
 );
 
-//Every hour, close sessions nobody marked (the trainer forgot). The money stays with the trainer
+//Every hour, close sessions that are over: attended ones (checked in) and ones nobody marked (the trainer forgot). The money stays with the trainer
 exports.completeFinishedReservations = onSchedule(
     { schedule: "every 60 minutes", timeZone: "Europe/Vilnius" },
     async () => {
         const cutoff = Timestamp.fromMillis(Date.now() - COMPLETE_AFTER_HOURS * 3600 * 1000);
         const snap = await db.collection("reservations")
-            .where("status", "==", "confirmed").where("endAt", "<=", cutoff).get();
+            .where("status", "in", ["confirmed", "checkedIn"]).where("endAt", "<=", cutoff).get();
         for (const d of snap.docs) {
             //Re-read inside a transaction: the trainer may have marked it a second ago
             await db.runTransaction(async (tx) => {
-                if ((await tx.get(d.ref)).data()?.status !== "confirmed") return;
+                if (!["confirmed", "checkedIn"].includes((await tx.get(d.ref)).data()?.status)) return;
                 tx.update(d.ref, { status: "completed", updatedAt: FieldValue.serverTimestamp() });
             }).catch((e) => console.error("Complete failed", d.id, e));
         }

@@ -9,6 +9,7 @@ initializeApp();
 setGlobalOptions({ region: "europe-central2", maxInstances: 10, enforceAppCheck: process.env.ENFORCE_APP_CHECK === "true" });
 
 const db = getFirestore();
+const DAY_MS = 24 * 3600 * 1000;
 
 //Secret keys exist only in the functions environment
 const STRIPE_SECRET_KEY = defineSecret("STRIPE_SECRET_KEY");
@@ -16,7 +17,15 @@ const STRIPE_WEBHOOK_SECRET = defineSecret("STRIPE_WEBHOOK_SECRET");
 const CHECKIN_SECRET = defineSecret("CHECKIN_SECRET");
 
 const HOLD_MINUTES = 10;
+//Unpaid holds one client can have at the same time, so a few accounts cannot block a trainer's whole day
+const MAX_OPEN_HOLDS = 3;
 const KEEP_EXPIRED_DAYS = 7;
+
+//Waitlist: how long a client has to take a freed time, and how many queues one client can be in
+//A new time proposed by the trainer waits this long for the client
+const PROPOSAL_HOURS = 24;
+const OFFER_MINUTES = 15;
+const WAITLIST_MAX = 10;
 const CURRENCY = "eur";
 const CANCEL_HOURS = 24;
 //Messages can be sent while the paid reservation is active. Afterwards the chat is read-only
@@ -85,6 +94,28 @@ const RATE_LIMITS = {
     saveReview: { max: 20, seconds: 3600 },
     deleteReview: { max: 20, seconds: 3600 },
     replyReview: { max: 20, seconds: 3600 },
+    getStatistics: { max: 30, seconds: 3600 },
+    markAttendance: { max: 60, seconds: 3600 },
+    reportTrainerNoShow: { max: 10, seconds: 3600 },
+    cancelReservation: { max: 30, seconds: 3600 },
+    trainerCancelReservation: { max: 30, seconds: 3600 },
+    proposeReschedule: { max: 20, seconds: 3600 },
+    respondReschedule: { max: 30, seconds: 3600 },
+    saveScheduleTemplate: { max: 30, seconds: 3600 },
+    joinWaitlist: { max: 20, seconds: 3600 },
+    leaveWaitlist: { max: 30, seconds: 3600 },
+    declineOffer: { max: 30, seconds: 3600 },
+    cancelPendingReservation: { max: 30, seconds: 3600 },
+    openConversation: { max: 60, seconds: 3600 },
+    deleteTrainer: { max: 20, seconds: 3600 },
+    setUserRole: { max: 30, seconds: 3600 },
+    adminRefund: { max: 30, seconds: 3600 },
+    removeProfilePhoto: { max: 30, seconds: 3600 },
+    verifyUserEmail: { max: 30, seconds: 3600 },
+    deleteUser: { max: 20, seconds: 3600 },
+    hideReview: { max: 60, seconds: 3600 },
+    closeTicket: { max: 60, seconds: 3600 },
+    syncRole: { max: 60, seconds: 3600 },
 };
 
 const GMAIL_USER = defineSecret("GMAIL_USER");
@@ -92,6 +123,9 @@ const GMAIL_APP_PASSWORD = defineSecret("GMAIL_APP_PASSWORD");
 
 //Client may report a missing trainer this long after the start. Unmarked sessions are closed after this many hours
 const TRAINER_NO_SHOW_AFTER_MINUTES = 15;
+//The trainer marks attendance from this long before the start, and a client no-show only this long after the start
+const ATTENDANCE_OPEN_MINUTES = 15;
+const CLIENT_NO_SHOW_AFTER_MINUTES = 15;
 const COMPLETE_AFTER_HOURS = 24;
 
 //Session packages: sizes, discounts (percent) and how long credits are valid
@@ -116,11 +150,16 @@ const DELETED_USER_NAME = "Deleted user";
 
 module.exports = {
     db,
+    DAY_MS,
     STRIPE_SECRET_KEY,
     STRIPE_WEBHOOK_SECRET,
     CHECKIN_SECRET,
     HOLD_MINUTES,
+    MAX_OPEN_HOLDS,
     KEEP_EXPIRED_DAYS,
+    OFFER_MINUTES,
+    PROPOSAL_HOURS,
+    WAITLIST_MAX,
     CURRENCY,
     CANCEL_HOURS,
     CHAT_OPEN_STATUSES,
@@ -152,6 +191,8 @@ module.exports = {
     GMAIL_USER,
     GMAIL_APP_PASSWORD,
     TRAINER_NO_SHOW_AFTER_MINUTES,
+    ATTENDANCE_OPEN_MINUTES,
+    CLIENT_NO_SHOW_AFTER_MINUTES,
     COMPLETE_AFTER_HOURS,
     PACKAGE_SIZES,
     PACKAGE_DISCOUNT_PERCENT,

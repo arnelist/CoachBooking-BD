@@ -7,6 +7,7 @@ import { roleFields } from "../services/chat";
 import { authErrorMessage } from "../utils/authErrors";
 import { formatMessageTime } from "../utils/dates";
 import Avatar from "../components/Avatar";
+import { commonStyles } from "../theme/commonStyles";
 
 //Same screen for clients and trainers, the other person is picked by the user's role
 export default function ConversationsScreen({ navigation }) {
@@ -71,6 +72,7 @@ export default function ConversationsScreen({ navigation }) {
 }
 
 const makeStyles = (c) => StyleSheet.create({
+    ...commonStyles(c),
     center: { flex: 1, alignItems: "center", justifyContent: "center" },
     list: { padding: 16, gap: 10 },
     muted: { color: c.textMuted, textAlign: "center", marginTop: 24 },
@@ -84,7 +86,6 @@ const makeStyles = (c) => StyleSheet.create({
         borderColor: c.border,
         padding: 16,
     },
-    pressed: { opacity: 0.6 },
     text: { flex: 1, gap: 2 },
     name: { fontSize: 16, fontWeight: "700", color: c.text },
     session: { fontSize: 13, color: c.textFaint },

@@ -13,3 +13,6 @@ export function parsePriceToCents(input) {
 export function formatPrice(cents) {
     return new Intl.NumberFormat("lt-LT", { style: "currency", currency: "EUR" }).format(cents / 100);
 }
+
+//Price of one session: the same formula as on the server (hourly rate and length, rounded to a cent)
+export const sessionPriceCents = (hourlyRateCents, minutes) => Math.floor((hourlyRateCents * minutes + 30) / 60);

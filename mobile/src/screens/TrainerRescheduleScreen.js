@@ -1,13 +1,15 @@
+import { useReservation } from "../hooks/useReservation";
 import { useTheme } from "../context/ThemeContext";
 import { useEffect, useMemo, useState } from "react";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert, StyleSheet } from "react-native";
-import { collection, doc, onSnapshot, query, where } from "firebase/firestore";
+import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "../services/firebase";
 import { useAuth } from "../context/AuthContext";
 import DayPicker from "../components/DayPicker";
 import { getNextDays, timeToMinutes } from "../utils/dates";
-import { rescheduleReservation } from "../services/reservations";
+import { proposeReschedule } from "../services/reservations";
 import { authErrorMessage } from "../utils/authErrors";
+import { commonStyles } from "../theme/commonStyles";
 
 const lengthOf = (item) => timeToMinutes(item.endTime) - timeToMinutes(item.startTime);
 
@@ -17,20 +19,13 @@ export default function TrainerRescheduleScreen({ route, navigation }) {
     const { reservationId } = route.params;
     const { user } = useAuth();
     const days = useMemo(() => getNextDays(7), []);
-    const [reservation, setReservation] = useState(undefined); // undefined - loading, null - not found
+    const reservation = useReservation(reservationId);
     const [selectedDay, setSelectedDay] = useState(days[0].key);
     const [slots, setSlots] = useState([]);
     const [slotsLoading, setSlotsLoading] = useState(true);
     const [selectedSlotId, setSelectedSlotId] = useState(null);
     const [saving, setSaving] = useState(false);
 
-    useEffect(() => {
-        return onSnapshot(
-            doc(db, "reservations", reservationId),
-            (snap) => setReservation(snap.exists() ? { id: snap.id, ...snap.data() } : null),
-            () => setReservation(null)
-        );
-    }, [reservationId]);
 
     //Own free times of the selected day
     useEffect(() => {
@@ -67,10 +62,11 @@ export default function TrainerRescheduleScreen({ route, navigation }) {
     async function handleSave() {
         setSaving(true);
         try {
-            await rescheduleReservation(reservationId, selectedSlot.id);
+            await proposeReschedule(reservationId, selectedSlot.id);
+            Alert.alert("Proposal sent", "The session moves when the client accepts. Until then it stays at the current time.");
             navigation.goBack();
         } catch (e) {
-            Alert.alert("Reschedule failed", authErrorMessage(e));
+            Alert.alert("Could not send the proposal", authErrorMessage(e));
             setSaving(false);
         }
     }
@@ -83,10 +79,10 @@ export default function TrainerRescheduleScreen({ route, navigation }) {
         );
     }
 
-    if (reservation === null || reservation.status !== "confirmed") {
+    if (reservation === null || reservation.status !== "confirmed" || !!reservation.proposal) {
         return (
             <View style={styles.center}>
-                <Text style={styles.muted}>This reservation can no longer be rescheduled.</Text>
+                <Text style={styles.muted}>This reservation can no longer be rescheduled, or a proposal is already waiting for the client.</Text>
             </View>
         );
     }
@@ -146,7 +142,7 @@ export default function TrainerRescheduleScreen({ route, navigation }) {
                         <ActivityIndicator color={colors.onPrimary} />
                     ) : (
                         <Text style={styles.buttonText}>
-                            {selectedSlot ? `Move to ${selectedSlot.startTime}–${selectedSlot.endTime}` : "Choose a new time"}
+                            {selectedSlot ? `Propose ${selectedSlot.startTime}–${selectedSlot.endTime}` : "Choose a new time"}
                         </Text>
                     )}
                 </Pressable>
@@ -156,7 +152,7 @@ export default function TrainerRescheduleScreen({ route, navigation }) {
 }
 
 const makeStyles = (c) => StyleSheet.create({
-    screen: { flex: 1 },
+    ...commonStyles(c),
     center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
     container: { padding: 16, gap: 12 },
     card: {
@@ -168,8 +164,6 @@ const makeStyles = (c) => StyleSheet.create({
         gap: 4,
     },
     label: { fontSize: 13, fontWeight: "600", color: c.textMuted },
-    title: { fontSize: 16, fontWeight: "700", color: c.text },
-    muted: { color: c.textMuted },
     sectionTitle: { color: c.text, fontSize: 16, fontWeight: "700", marginTop: 4 },
     slots: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     slot: {
@@ -182,14 +176,10 @@ const makeStyles = (c) => StyleSheet.create({
     },
     slotActive: { backgroundColor: c.primary, borderColor: c.primary },
     slotText: { fontSize: 15, fontWeight: "600", color: c.text },
-    textOnDark: { color: c.onPrimary },
     footer: {
         padding: 16,
         borderTopWidth: 1,
         borderTopColor: c.border,
         backgroundColor: c.surface,
     },
-    button: { backgroundColor: c.primary, padding: 14, borderRadius: 8, alignItems: "center" },
-    buttonDisabled: { opacity: 0.4 },
-    buttonText: { color: c.onPrimary, fontWeight: "600", fontSize: 16 },
 });

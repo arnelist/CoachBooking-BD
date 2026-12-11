@@ -6,6 +6,7 @@ import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../services/firebase';
 import { authErrorMessage } from '../utils/authErrors';
 import { formatName } from '../utils/format';
+import { commonStyles } from "../theme/commonStyles";
 
 export default function RegisterScreen({ navigation }) {
     const { colors } = useTheme();
@@ -151,11 +152,8 @@ export default function RegisterScreen({ navigation }) {
 }
 
 const makeStyles = (c) => StyleSheet.create({
+    ...commonStyles(c),
     container: { flexGrow: 1, justifyContent: "center", padding: 24, gap: 12 },
     title: { color: c.text, fontSize: 26, fontWeight: "700", textAlign: "center" },
-    input: { color: c.text, borderWidth: 1, borderColor: c.borderStrong, borderRadius: 8, padding: 12, fontSize: 16 },
-    error: { color: c.danger },
     button: { padding: 14, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: c.primary },
-    buttonText: { color: c.onPrimary, fontWeight: "600", fontSize: 16 },
-    link: { textAlign: "center", color: c.accent, marginTop: 8 },
 });

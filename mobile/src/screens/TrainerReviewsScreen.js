@@ -5,6 +5,7 @@ import { useAuth } from "../context/AuthContext";
 import { replyReview } from "../services/reviews";
 import { authErrorMessage } from "../utils/authErrors";
 import TrainerReviews from "../components/TrainerReviews";
+import { commonStyles } from "../theme/commonStyles";
 
 const MAX_REPLY = 500;
 
@@ -81,12 +82,12 @@ export default function TrainerReviewsScreen() {
 }
 
 const makeStyles = (c) => StyleSheet.create({
+    ...commonStyles(c),
     container: { padding: 16, gap: 12 },
     muted: { color: c.textMuted, fontSize: 13 },
     link: { color: c.accent, fontWeight: "600" },
     backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", padding: 24 },
     dialog: { backgroundColor: c.surface, borderRadius: 10, borderWidth: 1, borderColor: c.border, padding: 16, gap: 10 },
-    title: { fontSize: 16, fontWeight: "700", color: c.text },
     input: {
         minHeight: 100, textAlignVertical: "top", borderWidth: 1, borderColor: c.borderStrong,
         borderRadius: 8, padding: 12, color: c.text, backgroundColor: c.surface,
@@ -96,5 +97,4 @@ const makeStyles = (c) => StyleSheet.create({
     outline: { borderWidth: 1, borderColor: c.borderStrong, borderRadius: 8, padding: 14, alignItems: "center" },
     outlineText: { color: c.text, fontWeight: "600" },
     dangerText: { color: c.danger, fontWeight: "600" },
-    disabled: { opacity: 0.4 },
 });

@@ -1,8 +1,8 @@
 const crypto = require("crypto");
-const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { onCall } = require("firebase-functions/v2/https");
 const { FieldValue, Timestamp } = require("firebase-admin/firestore");
-const { db, EXPO_TOKEN_PATTERN, MAX_DEVICES_PER_USER, DEVICE_TTL_DAYS } = require("./lib/config");
-const { deleteDocs } = require("./lib/helpers");
+const { db, EXPO_TOKEN_PATTERN, MAX_DEVICES_PER_USER, DEVICE_TTL_DAYS, DAY_MS } = require("./lib/config");
+const { deleteDocs, failIf } = require("./lib/helpers");
 const { enforceRateLimit } = require("./lib/rateLimit");
 
 //The document ID is a hash of the token, so registering the same phone twice only refreshes it
@@ -10,11 +10,9 @@ const deviceId = (token) =>
     crypto.createHash("sha256").update(token).digest("hex").slice(0, 32);
 
 function requireToken(request) {
-    if (!request.auth) throw new HttpsError("unauthenticated", "Please log in again.");
+    failIf(!request.auth, "unauthenticated", "Please log in again.");
     const token = request.data?.token;
-    if (typeof token !== "string" || !EXPO_TOKEN_PATTERN.test(token)) {
-        throw new HttpsError("invalid-argument", "Push token is not valid.");
-    }
+    failIf(typeof token !== "string" || !EXPO_TOKEN_PATTERN.test(token), "invalid-argument", "Push token is not valid.");
     return token;
 }
 
@@ -40,7 +38,7 @@ exports.registerPushToken = onCall(async (request) => {
         platform,
         updatedAt: FieldValue.serverTimestamp(),
         //Every app start refreshes this, so only phones that are no longer used expire
-        deleteAt: Timestamp.fromMillis(Date.now() + DEVICE_TTL_DAYS * 24 * 3600 * 1000),
+        deleteAt: Timestamp.fromMillis(Date.now() + DEVICE_TTL_DAYS * DAY_MS),
     });
     return { ok: true };
 });

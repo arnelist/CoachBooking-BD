@@ -1,12 +1,12 @@
+import { useReservation } from "../hooks/useReservation";
 import { useTheme } from "../context/ThemeContext";
 import { useEffect, useState, useMemo } from "react";
 import { View, Text, Pressable, ActivityIndicator, Alert, StyleSheet } from "react-native";
-import { doc, onSnapshot } from "firebase/firestore";
 import { useStripe } from "@stripe/stripe-react-native";
 import { paymentSheetParams } from "../utils/stripe";
-import { db } from "../services/firebase";
 import { cancelPendingReservation } from "../services/reservations";
 import { formatPrice } from "../utils/price";
+import { commonStyles } from "../theme/commonStyles";
 
 //ms -> m:ss
 function formatCountdown(ms) {
@@ -19,19 +19,11 @@ export default function ClientCheckoutScreen({ route, navigation }) {
     const styles = useMemo(() => makeStyles(colors), [colors]);
     const { reservationId, clientSecret } = route.params;
     const { initPaymentSheet, presentPaymentSheet } = useStripe();
-    const [reservation, setReservation] = useState(undefined); // undefined - loading, null - not found
+    const reservation = useReservation(reservationId);
     const [now, setNow] = useState(Date.now());
     const [sheetReady, setSheetReady] = useState(false);
     const [paying, setPaying] = useState(false);
 
-    //Real-time, screen updates when server changes status
-    useEffect(() => {
-        return onSnapshot(
-            doc(db, "reservations", reservationId),
-            (snap) => setReservation(snap.exists() ? { id: snap.id, ...snap.data() } : null),
-            () => setReservation(null)
-        );
-    }, [reservationId]);
 
     //Timer
     useEffect(() => {
@@ -162,7 +154,7 @@ function Row({ label, value }) {
 }
 
 const makeStyles = (c) => StyleSheet.create({
-    screen: { flex: 1 },
+    ...commonStyles(c),
     center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 12 },
     container: { flex: 1, padding: 16, gap: 12 },
     card: {
@@ -178,7 +170,6 @@ const makeStyles = (c) => StyleSheet.create({
     value: { fontWeight: "600", color: c.text, flexShrink: 1, textAlign: "right" },
     muted: { color: c.textMuted, textAlign: "center" },
     bold: { fontWeight: "700", color: c.text },
-    error: { color: c.danger },
     successTitle: { fontSize: 22, fontWeight: "700", color: c.text },
     footer: {
         padding: 16,
@@ -187,10 +178,7 @@ const makeStyles = (c) => StyleSheet.create({
         borderTopColor: c.border,
         backgroundColor: c.surface,
     },
-    button: { backgroundColor: c.primary, padding: 14, borderRadius: 8, alignItems: "center" },
     fullWidth: { alignSelf: "stretch", marginTop: 8 },
-    buttonDisabled: { opacity: 0.4 },
-    buttonText: { color: c.onPrimary, fontWeight: "600", fontSize: 16 },
     secondary: { padding: 12, alignItems: "center" },
     secondaryText: { color: c.text, fontWeight: "600", fontSize: 16 },
 });

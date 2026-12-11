@@ -3,6 +3,7 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
 import TrainerScheduleScreen from "../screens/TrainerScheduleScreen";
 import TrainerReservationsScreen from "../screens/TrainerReservationsScreen";
+import ScheduleTemplateScreen from "../screens/ScheduleTemplateScreen";
 import TrainerRescheduleScreen from "../screens/TrainerRescheduleScreen";
 import TrainerCancelScreen from "../screens/TrainerCancelScreen";
 import { TrainerProfileStack } from "./ProfileStack";
@@ -22,6 +23,16 @@ const ICONS = {
     Messages: "chatbubbles-outline",
     Profile: "person-outline",
 };
+
+//schedule -> weekly template
+function ScheduleStack() {
+    return (
+        <Stack.Navigator>
+            <Stack.Screen name="ScheduleMain" component={TrainerScheduleScreen} options={{ title: "Schedule" }} />
+            <Stack.Screen name="ScheduleTemplate" component={ScheduleTemplateScreen} options={{ title: "Weekly template" }} />
+        </Stack.Navigator>
+    );
+}
 
 //list -> reschedule -> cancel
 function ReservationStack() {
@@ -67,7 +78,7 @@ export default function TrainerTabs() {
                 ),
             })}
         >
-            <Tab.Screen name="Schedule" component={TrainerScheduleScreen} />
+            <Tab.Screen name="Schedule" component={ScheduleStack} options={{ headerShown: false }} />
             <Tab.Screen name="Reservations" component={ReservationStack} options={{ headerShown: false }} />
             <Tab.Screen
                 name="Messages"

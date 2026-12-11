@@ -1,7 +1,6 @@
-const { HttpsError } = require("firebase-functions/v2/https");
 const { FieldValue, Timestamp } = require("firebase-admin/firestore");
-const { db, KEEP_EXPIRED_DAYS } = require("./config");
-const { stripe } = require("./helpers");
+const { db, KEEP_EXPIRED_DAYS, DAY_MS } = require("./config");
+const { stripe, failIf } = require("./helpers");
 const { refundReservation } = require("./payments");
 
 //Free unpaid reservation, free timeslot
@@ -19,7 +18,7 @@ async function releaseHold(reservationId, reason) {
             status: "expired",
             expiredReason: reason,
             updatedAt: FieldValue.serverTimestamp(),
-            deleteAt: Timestamp.fromMillis(Date.now() + KEEP_EXPIRED_DAYS * 24 * 3600 * 1000),
+            deleteAt: Timestamp.fromMillis(Date.now() + KEEP_EXPIRED_DAYS * DAY_MS),
         });
 
         if (slot && slot.status === "held" && slot.reservationId === reservationId) {
@@ -53,21 +52,26 @@ async function cancelConfirmedReservation(reservationId, validate, fields = {}) 
 
     await db.runTransaction(async (tx) => {
         const reservation = (await tx.get(reservationRef)).data();
-        if (!reservation) throw new HttpsError("not-found", "Reservation not found.");
+        failIf(!reservation, "not-found", "Reservation not found.");
         //Throw HttpsError when caller may not cancel
         validate(reservation);
-        if (reservation.status !== "confirmed") {
-            throw new HttpsError("failed-precondition", "This reservation can no longer be cancelled.");
-        }
+        failIf(reservation.status !== "confirmed", "failed-precondition", "This reservation can no longer be cancelled.");
 
         const slotRef = db.doc(`timeslots/${reservation.timeslotId}`);
         const slot = (await tx.get(slotRef)).data();
+        //A new time that the trainer proposed is given back
+        const proposedRef = reservation.proposal ? db.doc(`timeslots/${reservation.proposal.timeslotId}`) : null;
+        const proposed = proposedRef ? (await tx.get(proposedRef)).data() : null;
 
         tx.update(reservationRef, {
             ...fields,
             status: "cancelled",
+            ...(reservation.proposal ? { proposal: FieldValue.delete(), proposalExpiresAt: FieldValue.delete() } : {}),
             updatedAt: FieldValue.serverTimestamp(),
         });
+        if (proposed?.status === "proposed" && proposed.reservationId === reservationId) {
+            tx.update(proposedRef, { status: "free", reservationId: null });
+        }
         //Time becomes available to others again
         if (slot && slot.reservationId === reservationId) {
             tx.update(slotRef, { status: "free", reservationId: null, holdExpiresAt: null });
@@ -82,4 +86,31 @@ async function cancelConfirmedReservation(reservationId, validate, fields = {}) 
     }
 }
 
-module.exports = { releaseHold, cancelConfirmedReservation };
+//The client already has a paid or checked-in session that overlaps the slot. Unpaid holds don't count, they are replaced
+//ignoreId: a reservation that is being moved does not clash with its own new time
+async function clientHasClash(tx, clientId, slot, ignoreId = null) {
+    const sameDay = await tx.get(
+        db.collection("reservations").where("clientId", "==", clientId).where("date", "==", slot.date)
+    );
+    return sameDay.docs.some((d) => {
+        const r = d.data();
+        return d.id !== ignoreId && ["confirmed", "checkedIn"].includes(r.status)
+            && slot.startAt.toMillis() < r.endAt.toMillis() && r.startAt.toMillis() < slot.endAt.toMillis();
+    });
+}
+
+const NO_PROPOSAL = { proposal: FieldValue.delete(), proposalExpiresAt: FieldValue.delete() };
+
+//The time a trainer proposed for this reservation (null if none). Read it before the first write of the transaction
+const readProposedSlot = async (tx, reservation) =>
+    reservation.proposal ? (await tx.get(db.doc(`timeslots/${reservation.proposal.timeslotId}`))).data() : null;
+
+//Gives the proposed time back and removes the proposal. Called inside a transaction, after all reads
+function dropProposal(tx, reservationRef, reservationId, proposal, slot) {
+    if (slot?.status === "proposed" && slot.reservationId === reservationId) {
+        tx.update(db.doc(`timeslots/${proposal.timeslotId}`), { status: "free", reservationId: null });
+    }
+    tx.update(reservationRef, { ...NO_PROPOSAL, updatedAt: FieldValue.serverTimestamp() });
+}
+
+module.exports = { releaseHold, cancelConfirmedReservation, dropProposal, readProposedSlot, clientHasClash, NO_PROPOSAL };

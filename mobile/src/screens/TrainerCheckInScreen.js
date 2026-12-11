@@ -1,29 +1,21 @@
+import { useReservation } from "../hooks/useReservation";
 import { useTheme } from "../context/ThemeContext";
 import { useEffect, useState, useMemo } from "react";
 import { View, Text, Pressable, ScrollView, ActivityIndicator, Alert, StyleSheet } from "react-native";
-import { doc, onSnapshot } from "firebase/firestore";
 import QRCode from "react-native-qrcode-svg";
-import { db } from "../services/firebase";
 import { getCheckInCode, markAttendance } from "../services/reservations";
 import { authErrorMessage } from "../utils/authErrors";
+import { commonStyles } from "../theme/commonStyles";
 
 export default function TrainerCheckInScreen({ route, navigation }) {
     const { colors } = useTheme();
     const styles = useMemo(() => makeStyles(colors), [colors]);
     const { reservationId } = route.params;
-    const [reservation, setReservation] = useState(undefined); // undefined - loading, null - not found
+    const reservation = useReservation(reservationId);
     const [code, setCode] = useState(null);
     const [error, setError] = useState("");
     const [saving, setSaving] = useState(false);
 
-    //Real-time: screen changes right after QR scan
-    useEffect(() => {
-        return onSnapshot(
-            doc(db, "reservations", reservationId),
-            (snap) => setReservation(snap.exists() ? { id: snap.id, ...snap.data() } : null),
-            () => setReservation(null)
-        );
-    }, [reservationId]);
 
     //Only server can create valid code
     useEffect(() => {
@@ -113,6 +105,7 @@ export default function TrainerCheckInScreen({ route, navigation }) {
 }
 
 const makeStyles = (c) => StyleSheet.create({
+    ...commonStyles(c),
     center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 12 },
     container: { flexGrow: 1, alignItems: "center", padding: 24, gap: 8 },
     name: { fontSize: 20, fontWeight: "700", color: c.text },
@@ -143,9 +136,6 @@ const makeStyles = (c) => StyleSheet.create({
         backgroundColor: c.background,
     },
     outlineText: { fontWeight: "600", fontSize: 16, color: c.text },
-    disabled: { opacity: 0.4 },
     doneTitle: { fontSize: 22, fontWeight: "700", color: c.text },
-    button: { backgroundColor: c.primary, padding: 14, borderRadius: 8, alignItems: "center" },
     fullWidth: { alignSelf: "stretch", marginTop: 8 },
-    buttonText: { color: c.onPrimary, fontWeight: "600", fontSize: 16 },
 });

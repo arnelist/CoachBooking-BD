@@ -4,6 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import { useCreditPackages } from "../hooks/useCreditPackages";
 import { describeCredits } from "../utils/packages";
+import { commonStyles } from "../theme/commonStyles";
 
 export default function ClientMyPackagesScreen() {
     const { colors } = useTheme();
@@ -31,9 +32,9 @@ export default function ClientMyPackagesScreen() {
 }
 
 const makeStyles = (c) => StyleSheet.create({
+    ...commonStyles(c),
     container: { padding: 16, gap: 12 },
     card: { backgroundColor: c.surface, borderRadius: 10, borderWidth: 1, borderColor: c.border, padding: 16, gap: 4 },
     name: { fontSize: 18, fontWeight: "700", color: c.text },
     credits: { fontSize: 16, color: c.text },
-    muted: { color: c.textMuted },
 });

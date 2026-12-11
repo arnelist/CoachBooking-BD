@@ -32,6 +32,7 @@ import { formatMessageTime } from "../utils/dates";
 import { isOnline, OFFLINE_MESSAGE } from "../utils/network";
 import { markChatNotificationsRead } from "../services/notificationsInbox";
 import Avatar from "../components/Avatar";
+import { commonStyles } from "../theme/commonStyles";
 
 const PAGE_SIZE = 50;
 const OPEN_STATUSES = ["confirmed", "checkedIn"];
@@ -278,7 +279,7 @@ export default function ChatScreen({ route, navigation }) {
 }
 
 const makeStyles = (c) => StyleSheet.create({
-    screen: { flex: 1 },
+    ...commonStyles(c),
     center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
     muted: { color: c.textMuted, textAlign: "center" },
     empty: { position: "absolute", top: 24, left: 0, right: 0 },

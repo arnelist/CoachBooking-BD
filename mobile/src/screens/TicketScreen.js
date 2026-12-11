@@ -9,6 +9,7 @@ import { useTheme } from "../context/ThemeContext";
 import { replyTicket } from "../services/support";
 import { STATUS_LABELS, categoryLabel } from "../utils/support";
 import { authErrorMessage } from "../utils/authErrors";
+import { commonStyles } from "../theme/commonStyles";
 
 export default function TicketScreen({ route, navigation }) {
     const { ticketId } = route.params;
@@ -107,11 +108,10 @@ export default function TicketScreen({ route, navigation }) {
 }
 
 const makeStyles = (c) => StyleSheet.create({
-    screen: { flex: 1 },
+    ...commonStyles(c),
     center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
     container: { padding: 16, gap: 10 },
     subject: { color: c.text, fontSize: 20, fontWeight: "700" },
-    muted: { color: c.textMuted },
     bubble: { borderRadius: 10, borderWidth: 1, padding: 12, gap: 4, maxWidth: "90%" },
     fromMe: { alignSelf: "flex-end", backgroundColor: c.surface, borderColor: c.border },
     fromSupport: { alignSelf: "flex-start", backgroundColor: c.surface, borderColor: c.primary },
@@ -121,6 +121,4 @@ const makeStyles = (c) => StyleSheet.create({
     footer: { padding: 12, gap: 8, borderTopWidth: 1, borderTopColor: c.border, backgroundColor: c.surface },
     input: { borderWidth: 1, borderColor: c.borderStrong, borderRadius: 8, padding: 12, color: c.text, backgroundColor: c.surface, maxHeight: 120 },
     button: { backgroundColor: c.primary, padding: 12, borderRadius: 8, alignItems: "center" },
-    buttonDisabled: { opacity: 0.4 },
-    buttonText: { color: c.onPrimary, fontWeight: "600", fontSize: 16 },
 });

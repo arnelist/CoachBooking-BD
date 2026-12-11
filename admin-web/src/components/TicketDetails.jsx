@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { collection, doc, onSnapshot, orderBy, query } from "firebase/firestore";
+import { collection, doc, getDoc, onSnapshot, orderBy, query } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../firebase";
+import { formatPrice } from "../utils/price";
 
 const replyFn = httpsCallable(functions, "replyTicket");
 const closeFn = httpsCallable(functions, "closeTicket");
@@ -10,6 +11,7 @@ const closeFn = httpsCallable(functions, "closeTicket");
 export default function TicketDetails({ ticketId, onClose }) {
     const [ticket, setTicket] = useState(undefined); //undefined - loading, null - not found
     const [messages, setMessages] = useState([]);
+    const [reservation, setReservation] = useState(null); //the reservation the ticket is about
     const [text, setText] = useState("");
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
@@ -26,6 +28,15 @@ export default function TicketDetails({ ticketId, onClose }) {
         const q = query(collection(db, "tickets", ticketId, "ticketMessages"), orderBy("createdAt", "asc"));
         return onSnapshot(q, (snap) => setMessages(snap.docs.map((d) => ({ id: d.id, ...d.data() }))));
     }, [ticketId]);
+
+    //The reservation is read once, administrators can read all reservations
+    const reservationId = ticket?.reservationId;
+    useEffect(() => {
+        if (!reservationId) return;
+        getDoc(doc(db, "reservations", reservationId))
+            .then((snap) => setReservation(snap.exists() ? { id: snap.id, ...snap.data() } : null))
+            .catch(() => setReservation(null));
+    }, [reservationId]);
 
     async function run(action, onDone) {
         setBusy(true);
@@ -87,6 +98,15 @@ export default function TicketDetails({ ticketId, onClose }) {
                 <div><dt>App version</dt><dd>{ticket.context?.appVersion || "—"}</dd></div>
                 <div><dt>Screen</dt><dd>{ticket.context?.screen || "—"}</dd></div>
                 <div><dt>Reservation</dt><dd>{ticket.reservationId ?? "—"}</dd></div>
+                {reservation?.id === reservationId && (
+                    <>
+                        <div><dt>Session</dt><dd>{reservation.date} {reservation.startTime}–{reservation.endTime}</dd></div>
+                        <div><dt>Trainer</dt><dd>{reservation.trainerName}</dd></div>
+                        <div><dt>Client</dt><dd>{reservation.clientName}</dd></div>
+                        <div><dt>Price</dt><dd>{formatPrice(reservation.priceCents)} ({reservation.paymentStatus})</dd></div>
+                        <div><dt>Status</dt><dd>{reservation.status}</dd></div>
+                    </>
+                )}
             </dl>
 
             <p><Link to={`/users?open=${ticket.userId}`}>Open user</Link></p>

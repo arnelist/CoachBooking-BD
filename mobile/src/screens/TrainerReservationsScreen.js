@@ -12,6 +12,7 @@ import { authErrorMessage } from "../utils/authErrors";
 import { openConversation } from "../services/chat";
 import { useConversations } from "../hooks/useConversations";
 import Avatar from "../components/Avatar";
+import { commonStyles } from "../theme/commonStyles";
 
 //pending and expired are unfinished bookings, the Schedule tab shows them as "Payment pending"
 const VISIBLE = ["confirmed", "checkedIn", "noShow", "cancelled", "trainerNoShow", "completed"];
@@ -119,17 +120,24 @@ export default function TrainerReservationsScreen({ navigation }) {
                         {!!item.cancelReason && (
                             <Text style={styles.subtitle}>Reason: {item.cancelReason}</Text>
                         )}
+                        {!!item.proposal && item.status === "confirmed" && (
+                            <Text style={styles.subtitle}>
+                                Waiting for the client: {item.proposal.date} {item.proposal.startTime}–{item.proposal.endTime}
+                            </Text>
+                        )}
 
                         {(canEdit || canCheckIn) && (
                             <View style={styles.actions}>
                                 {canEdit && (
                                     <>
-                                        <Pressable
-                                            style={styles.outline}
-                                            onPress={() => navigation.navigate("Reschedule", { reservationId: item.id })}
-                                        >
-                                            <Text style={styles.outlineText}>Reschedule</Text>
-                                        </Pressable>
+                                        {!item.proposal && (
+                                            <Pressable
+                                                style={styles.outline}
+                                                onPress={() => navigation.navigate("Reschedule", { reservationId: item.id })}
+                                            >
+                                                <Text style={styles.outlineText}>Propose a new time</Text>
+                                            </Pressable>
+                                        )}
                                         <Pressable
                                             style={styles.outline}
                                             onPress={() => navigation.navigate("CancelReservation", { reservationId: item.id })}
@@ -173,19 +181,10 @@ export default function TrainerReservationsScreen({ navigation }) {
 }
 
 const makeStyles = (c) => StyleSheet.create({
+    ...commonStyles(c),
     list: { padding: 16, gap: 10 },
     header: { gap: 10, marginBottom: 2 },
     muted: { color: c.textMuted, textAlign: "center", marginTop: 24 },
-    card: {
-        backgroundColor: c.surface,
-        borderRadius: 10,
-        borderWidth: 1,
-        borderColor: c.border,
-        padding: 16,
-        gap: 8,
-    },
-    title: { fontSize: 16, fontWeight: "700", color: c.text },
-    subtitle: { color: c.textMuted },
     actions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
     outline: {
         flexGrow: 1,
@@ -205,7 +204,6 @@ const makeStyles = (c) => StyleSheet.create({
         alignItems: "center",
         marginTop: 4,
     },
-    disabled: { opacity: 0.4 },
     dark: { backgroundColor: c.primary },
     darkText: { color: c.onPrimary },
     person: { flexDirection: "row", alignItems: "center", gap: 12 }, 

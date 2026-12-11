@@ -1,27 +1,20 @@
+import { useReservation } from "../hooks/useReservation";
 import { useTheme } from "../context/ThemeContext";
-import { useEffect, useState, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { View, Text, TextInput, Pressable, ScrollView, ActivityIndicator, Alert, StyleSheet } from "react-native";
-import { doc, onSnapshot } from "firebase/firestore";
-import { db } from "../services/firebase";
 import { trainerCancelReservation } from "../services/reservations";
 import { formatPrice } from "../utils/price";
 import { authErrorMessage } from "../utils/authErrors";
+import { commonStyles } from "../theme/commonStyles";
 
 export default function TrainerCancelScreen({ route, navigation }) {
     const { colors } = useTheme();
     const styles = useMemo(() => makeStyles(colors), [colors]);
     const { reservationId } = route.params;
-    const [reservation, setReservation] = useState(undefined); // undefined - loading, null - not found
+    const reservation = useReservation(reservationId);
     const [reason, setReason] = useState("");
     const [saving, setSaving] = useState(false);
 
-    useEffect(() => {
-        return onSnapshot(
-            doc(db, "reservations", reservationId),
-            (snap) => setReservation(snap.exists() ? { id: snap.id, ...snap.data() } : null),
-            () => setReservation(null)
-        );
-    }, [reservationId]);
 
     function confirmCancel() {
         Alert.alert(
@@ -100,6 +93,7 @@ export default function TrainerCancelScreen({ route, navigation }) {
 }
 
 const makeStyles = (c) => StyleSheet.create({
+    ...commonStyles(c),
     center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
     container: { padding: 16, gap: 10 },
     card: {
@@ -110,8 +104,6 @@ const makeStyles = (c) => StyleSheet.create({
         padding: 16,
         gap: 4,
     },
-    title: { fontSize: 16, fontWeight: "700", color: c.text },
-    muted: { color: c.textMuted },
     label: { color: c.text, fontWeight: "600", marginTop: 6 },
     input: {
         color: c.text,
@@ -126,6 +118,4 @@ const makeStyles = (c) => StyleSheet.create({
     },
     hint: { fontSize: 13, color: c.textMuted },
     button: { backgroundColor: c.danger, padding: 14, borderRadius: 8, alignItems: "center", marginTop: 6 },
-    buttonDisabled: { opacity: 0.4 },
-    buttonText: { color: c.onPrimary, fontWeight: "600", fontSize: 16 },
 });

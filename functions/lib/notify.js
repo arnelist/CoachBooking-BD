@@ -1,5 +1,5 @@
 const { FieldValue, Timestamp } = require("firebase-admin/firestore");
-const { db, NOTIFICATION_TTL_DAYS } = require("./config");
+const { db, NOTIFICATION_TTL_DAYS, DAY_MS } = require("./config");
 const { sendPush } = require("./push");
 const { sendEmail } = require("./email");
 
@@ -13,7 +13,7 @@ async function notify(uid, { id, kind, title, body, data = {}, email }) {
             kind, title, body, data,
             readAt: null,
             createdAt: FieldValue.serverTimestamp(),
-            deleteAt: Timestamp.fromMillis(Date.now() + NOTIFICATION_TTL_DAYS * 24 * 60 * 60 * 1000),
+            deleteAt: Timestamp.fromMillis(Date.now() + NOTIFICATION_TTL_DAYS * DAY_MS),
         });
     } catch (e) {
         if (e.code === ALREADY_EXISTS) return false;

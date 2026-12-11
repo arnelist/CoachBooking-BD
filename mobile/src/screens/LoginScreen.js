@@ -4,6 +4,7 @@ import { Image, Text, TextInput, Pressable, ActivityIndicator, KeyboardAvoidingV
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { auth } from '../services/firebase';
 import { authErrorMessage } from '../utils/authErrors';
+import { commonStyles } from "../theme/commonStyles";
 
 export default function LoginScreen({ navigation }) {
     const { colors } = useTheme();
@@ -81,6 +82,7 @@ export default function LoginScreen({ navigation }) {
 }
 
 const makeStyles = (c) => StyleSheet.create({
+    ...commonStyles(c),
     container:
     { 
         flex: 1, 
@@ -96,34 +98,5 @@ const makeStyles = (c) => StyleSheet.create({
         fontWeight: "700", 
         textAlign: "center", 
         marginBottom: 16 
-    },
-    input: 
-    { 
-        color: c.text,
-        borderWidth: 1, 
-        borderColor: c.borderStrong, 
-        borderRadius: 8, 
-        padding: 12, 
-        fontSize: 16 
-    },
-    error: { color: c.danger },
-    button: 
-    { 
-        backgroundColor: c.primary, 
-        padding: 14, 
-        borderRadius: 8, 
-        alignItems: "center" 
-    },
-    buttonText: 
-    { 
-        color: c.onPrimary, 
-        fontWeight: "600", 
-        fontSize: 16 
-    },
-    link: 
-    { 
-        textAlign: "center", 
-        color: c.accent, 
-        marginTop: 8 
     },
 });

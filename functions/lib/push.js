@@ -1,5 +1,5 @@
 const { FieldValue, Timestamp } = require("firebase-admin/firestore");
-const { db, EXPO_PUSH_URL, EXPO_PUSH_BATCH } = require("./config");
+const { db, EXPO_PUSH_URL, EXPO_PUSH_BATCH, DAY_MS } = require("./config");
 
 //Sends a push to every device of the user. Never throws: a failed push must not break the action that caused it
 async function sendPush(uid, kind, { title, body, data = {} }) {
@@ -34,7 +34,7 @@ async function sendPush(uid, kind, { title, body, data = {} }) {
                     uid,
                     deviceId: devices.docs[i + k].id,
                     createdAt: FieldValue.serverTimestamp(),
-                    deleteAt: Timestamp.fromMillis(Date.now() + 2 * 24 * 3600 * 1000), //Expo keeps receipts for a day
+                    deleteAt: Timestamp.fromMillis(Date.now() + 2 * DAY_MS), //Expo keeps receipts for a day
                 })
                 : null));
         }

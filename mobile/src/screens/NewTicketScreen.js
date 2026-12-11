@@ -7,20 +7,21 @@ import { useTheme } from "../context/ThemeContext";
 import { createTicket } from "../services/support";
 import { categoriesFor } from "../utils/support";
 import { authErrorMessage } from "../utils/authErrors";
+import { commonStyles } from "../theme/commonStyles";
 
 const RECENT_RESERVATIONS = 10;
 //For these topics the user may point to a reservation
 const WITH_RESERVATION = ["reservation", "payment"];
 
-export default function NewTicketScreen({ navigation }) {
+export default function NewTicketScreen({ navigation, route }) {
     const { colors } = useTheme();
     const styles = useMemo(() => makeStyles(colors), [colors]);
     const { user, profile } = useAuth();
-    const [category, setCategory] = useState(null);
-    const [subject, setSubject] = useState("");
+    const [category, setCategory] = useState(route.params?.category ?? null); //a dispute opens the form filled in
+    const [subject, setSubject] = useState(route.params?.subject ?? "");
     const [message, setMessage] = useState("");
     const [reservations, setReservations] = useState([]);
-    const [reservationId, setReservationId] = useState(null);
+    const [reservationId, setReservationId] = useState(route.params?.reservationId ?? null);
     const [sending, setSending] = useState(false);
 
     //The user's own reservations (as a client or as a trainer), the latest ones first
@@ -123,6 +124,7 @@ export default function NewTicketScreen({ navigation }) {
 }
 
 const makeStyles = (c) => StyleSheet.create({
+    ...commonStyles(c),
     container: { padding: 16, gap: 8 },
     label: { color: c.text, fontWeight: "700", marginTop: 8 },
     chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
@@ -133,6 +135,4 @@ const makeStyles = (c) => StyleSheet.create({
     input: { borderWidth: 1, borderColor: c.borderStrong, borderRadius: 8, padding: 12, color: c.text, backgroundColor: c.surface },
     multiline: { minHeight: 120, textAlignVertical: "top" },
     button: { marginTop: 12, backgroundColor: c.primary, padding: 14, borderRadius: 8, alignItems: "center" },
-    buttonDisabled: { opacity: 0.4 },
-    buttonText: { color: c.onPrimary, fontWeight: "600", fontSize: 16 },
 });

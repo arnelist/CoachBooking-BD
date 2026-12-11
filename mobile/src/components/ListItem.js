@@ -2,8 +2,10 @@ import { useTheme } from "../context/ThemeContext";
 import { useMemo } from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { commonStyles } from "../theme/commonStyles";
 
-export default function ListItem({ title, subtitle, meta, onPress, left }) {
+//icon: name of an Ionicons icon shown before the text (menu items)
+export default function ListItem({ title, subtitle, meta, onPress, left, icon }) {
     const { colors } = useTheme();
     const styles = useMemo(() => makeStyles(colors), [colors]);
     return (
@@ -12,6 +14,7 @@ export default function ListItem({ title, subtitle, meta, onPress, left }) {
             style={({ pressed }) => [styles.item, pressed && styles.pressed]}
         >
             {left}
+            {!!icon && <Ionicons name={icon} size={22} color={colors.textSecondary} style={styles.icon} />}
             <View style={styles.text}>
                 <Text style={styles.title}>{title}</Text>
                 {!!subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
@@ -23,6 +26,7 @@ export default function ListItem({ title, subtitle, meta, onPress, left }) {
 }
 
 const makeStyles = (c) => StyleSheet.create({
+    ...commonStyles(c),
     item: {
         flexDirection: "row",
         alignItems: "center",
@@ -33,9 +37,8 @@ const makeStyles = (c) => StyleSheet.create({
         borderColor: c.border,
         padding: 16,
     },
-    pressed: { opacity: 0.6 },
+    icon: { width: 26, textAlign: "center" },
     text: { flex: 1, gap: 2 },
     title: { fontSize: 16, fontWeight: "600", color: c.text },
-    subtitle: { color: c.textMuted },
     meta: { fontWeight: "600", color: c.text },
 });

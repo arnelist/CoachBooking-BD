@@ -5,8 +5,10 @@ import { collection, doc, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "../services/firebase";
 import DayPicker from "../components/DayPicker";
 import { getNextDays } from "../utils/dates";
-import { formatPrice } from "../utils/price";
+import { formatPrice, sessionPriceCents } from "../utils/price";
 import { createReservation } from "../services/reservations";
+import { joinWaitlist, leaveWaitlist } from "../services/waitlist";
+import { useWaitlist } from "../hooks/useWaitlist";
 import { authErrorMessage } from "../utils/authErrors";
 import { useAuth } from "../context/AuthContext";
 import { useCreditPackages } from "../hooks/useCreditPackages";
@@ -15,20 +17,22 @@ import Avatar from "../components/Avatar";
 import { Ionicons } from "@expo/vector-icons";
 import TrainerReviews from "../components/TrainerReviews";
 import { ratingText } from "../utils/reviews";
+import { commonStyles } from "../theme/commonStyles";
 
 export default function ClientTrainerScreen ({ route, navigation }) {
     const { colors } = useTheme();
     const styles = useMemo(() => makeStyles(colors), [colors]);
-    const { trainerId, locationName } = route.params;
+    const { trainerId, locationName, date, slotId } = route.params;
     const days = useMemo(() => getNextDays(7), []);
     const [trainer, setTrainer] = useState(undefined); // undefined - loading, null - unavailable
-    const [selectedDay, setSelectedDay] = useState(days[0].key);
+    const [selectedDay, setSelectedDay] = useState(days.some((d) => d.key === date) ? date : days[0].key);
     const [slots, setSlots] = useState([]);
     const [slotsLoading, setSlotsLoading] = useState(true);
-    const [selectedSlotId, setSelectedSlotId] = useState(null);
+    const [selectedSlotId, setSelectedSlotId] = useState(slotId ?? null);
     const [booking, setBooking] = useState(false);
     const { user } = useAuth();
     const packages = useCreditPackages(user.uid);
+    const waitlist = useWaitlist(user.uid);
 
     //Real-time profile
     useEffect(() => {
@@ -39,14 +43,13 @@ export default function ClientTrainerScreen ({ route, navigation }) {
         );
     }, [trainerId]);
 
-    //Free timeslots - once selected, it's removed from the list
+    //All timeslots of the day: free ones can be booked, taken ones can be waited for
     useEffect(() => {
         setSlotsLoading(true);
         const q = query(
             collection(db, "timeslots"),
             where("trainerId", "==", trainerId),
-            where("date", "==", selectedDay),
-            where("status", "==", "free")
+            where("date", "==", selectedDay)
         );
         return onSnapshot(
             q,
@@ -68,6 +71,11 @@ export default function ClientTrainerScreen ({ route, navigation }) {
 
     //If timeslot gone, selection is inactive
     const selectedSlot = slots.find((s) => s.id === selectedSlotId) ?? null;
+    //Free, or offered to this client from the waitlist. Everything else is taken
+    const offerOf = (s) => waitlist.find((e) => e.timeslotId === s.id && e.status === "offered");
+    const isBookable = (s) => s.status === "free" || (s.status === "offered" && !!offerOf(s));
+    const taken = !!selectedSlot && !isBookable(selectedSlot);
+    const onWaitlist = !!selectedSlot && waitlist.some((e) => e.timeslotId === selectedSlot.id);
 
     //Credits of this trainer that fit the length of the chosen slot
     const slotMinutes = selectedSlot
@@ -89,11 +97,23 @@ export default function ClientTrainerScreen ({ route, navigation }) {
         setBooking(true);
         try {
             //Paid with a credit: no clientSecret, the screen shows "Booking confirmed" at once
-            const { reservationId, clientSecret } = await createReservation(selectedSlotId, useCredit);
+            const { reservationId, clientSecret } = await createReservation(selectedSlotId, useCredit, sessionPriceCents(trainer.hourlyRateCents, slotMinutes));
             setSelectedSlotId(null);
             navigation.navigate("Checkout", { reservationId, clientSecret });
         } catch(e) {
             Alert.alert("Booking failed", authErrorMessage(e));
+        } finally {
+            setBooking(false);
+        }
+    }
+
+    async function handleWaitlist() {
+        setBooking(true);
+        try {
+            if (onWaitlist) await leaveWaitlist(selectedSlot.id);
+            else await joinWaitlist(selectedSlot.id);
+        } catch (e) {
+            Alert.alert("Waitlist", authErrorMessage(e));
         } finally {
             setBooking(false);
         }
@@ -162,20 +182,26 @@ export default function ClientTrainerScreen ({ route, navigation }) {
                     {slotsLoading ? (
                         <ActivityIndicator />
                     ) : slots.length === 0 ? (
-                        <Text style={styles.muted}>No free times on this day.</Text>
+                        <Text style={styles.muted}>No times on this day.</Text>
                     ) : (
                         <View style={styles.slots}>
                             {slots.map((slot) => {
                                 const active = slot.id === selectedSlotId;
+                                const busy = !isBookable(slot);
                                 return (
                                     <Pressable
                                         key={slot.id}
                                         onPress={() => setSelectedSlotId(slot.id)}
-                                        style={[styles.slot, active && styles.slotActive]}
+                                        style={[styles.slot, busy && styles.slotTaken, active && styles.slotActive]}
                                     >
-                                        <Text style={[styles.slotText, active && styles.textOnDark]}>
+                                        <Text style={[styles.slotText, busy && styles.slotTextTaken, active && styles.textOnDark]}>
                                             {slot.startTime}–{slot.endTime}
                                         </Text>
+                                        {busy && (
+                                            <Text style={[styles.slotNote, active && styles.textOnDark]}>
+                                                {waitlist.some((e) => e.timeslotId === slot.id) ? "On waitlist" : "Taken"}
+                                            </Text>
+                                        )}
                                     </Pressable>
                                 );
                             })}
@@ -188,6 +214,24 @@ export default function ClientTrainerScreen ({ route, navigation }) {
             </ScrollView>
 
             <View style={styles.footer}>
+                {taken ? (
+                    <Pressable
+                        style={[styles.button, booking && styles.buttonDisabled]}
+                        onPress={handleWaitlist}
+                        disabled={booking}
+                    >
+                        {booking ? (
+                            <ActivityIndicator color={colors.onPrimary} />
+                        ) : (
+                            <Text style={styles.buttonText}>{onWaitlist ? "Leave the waitlist" : "Join the waitlist"}</Text>
+                        )}
+                    </Pressable>
+                ) : (<>
+                {selectedSlot?.status === "offered" && (
+                    <Text style={styles.small}>
+                        Offered to you, book before {offerOf(selectedSlot).offerExpiresAt.toDate().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
+                    </Text>
+                )}
                 {creditsForSlot > 0 && (
                     <Pressable
                         style={[styles.button, booking && styles.buttonDisabled]}
@@ -210,57 +254,49 @@ export default function ClientTrainerScreen ({ route, navigation }) {
                         <Text style={creditsForSlot > 0 ? styles.secondaryText : styles.buttonText}>
                             {creditsForSlot > 0
                                 ? "Pay by card instead"
-                                : selectedSlot ? `Book ${selectedSlot.startTime}-${selectedSlot.endTime}` : "Choose a time"}
+                                : selectedSlot ? `Book ${selectedSlot.startTime}-${selectedSlot.endTime} · ${formatPrice(sessionPriceCents(trainer.hourlyRateCents, slotMinutes))}` : "Choose a time"}
                         </Text>
                     )}
                 </Pressable>
+                </>)}
             </View>
         </View>
     );
 }
 
 const makeStyles = (c) => StyleSheet.create({
+    ...commonStyles(c),
     rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
     divided: { borderTopWidth: 1, borderTopColor: c.border, paddingTop: 12 },
     times: { gap: 10 },
     small: { fontSize: 12, color: c.textMuted },
     link: { color: c.accent, fontSize: 13 },
     ratingRow: { flexDirection: "row", alignItems: "center", gap: 4 },
-    screen: { flex: 1 },
     center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
     container: { padding: 16, gap: 14 },
-
-    card: {
-        backgroundColor: c.surface,
-        borderRadius: 10,
-        borderWidth: 1,
-        borderColor: c.border,
-        padding: 16,
-        gap: 8,
-    },
     name: { fontSize: 22, fontWeight: "700", color: c.text },
     specialization: { fontSize: 16, color: c.textSecondary },
     price: { fontWeight: "700", color: c.text },
     body: { fontSize: 15, color: c.textSecondary, lineHeight: 21 },
     section: { gap: 2, marginTop: 4 },
     label: { fontSize: 13, fontWeight: "600", color: c.textMuted },
-    muted: { color: c.textMuted },
-
     sectionTitle: { color: c.text, fontSize: 16, fontWeight: "700", marginTop: 4 },
     slots: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     slot: {
         width: "48.5%",
         alignItems: "center",
-        paddingVertical: 10,
+        justifyContent: "center",
+        minHeight: 52,
         borderRadius: 8,
         borderWidth: 1,
         borderColor: c.borderStrong,
         backgroundColor: c.surface,
     },
     slotActive: { backgroundColor: c.primary, borderColor: c.primary },
+    slotTaken: { backgroundColor: c.surfaceAlt, borderStyle: "dashed" },
+    slotTextTaken: { color: c.textMuted },
+    slotNote: { fontSize: 11, color: c.textMuted },
     slotText: { fontSize: 15, fontWeight: "600", color: c.text },
-    textOnDark: { color: c.onPrimary },
-
     footer: {
         paddingHorizontal: 16,
         paddingVertical: 10,
@@ -269,9 +305,6 @@ const makeStyles = (c) => StyleSheet.create({
         borderTopColor: c.border,
         backgroundColor: c.surface,
     },
-    button: { backgroundColor: c.primary, padding: 14, borderRadius: 8, alignItems: "center" },
-    buttonDisabled: { opacity: 0.4 },
-    buttonText: { color: c.onPrimary, fontWeight: "600", fontSize: 16 },
     secondary: { padding: 12, alignItems: "center" },
     secondaryText: { color: c.text, fontWeight: "600", fontSize: 16 },
     header: { flexDirection: "row", alignItems: "center", gap: 16 },

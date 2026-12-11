@@ -75,6 +75,8 @@ async function seed() {
         await setDoc(doc(db, "counters", "tickets"), { next: 1001 });
         await setDoc(doc(db, "photoAccess", "clientA_trainerT"), { clientId: "clientA", trainerId: "trainerT" });
         await setDoc(doc(db, "reviews", "R1"), { clientId: "clientA", trainerId: "trainerT", rating: 5, comment: "Great", hidden: false });
+        await setDoc(doc(db, "scheduleTemplates", "trainerT"), { enabled: true, rules: [], daysOff: [] });
+        await setDoc(doc(db, "waitlist", "T1_clientA"), { clientId: "clientA", timeslotId: "T1", status: "waiting" });
         await setDoc(doc(db, "reviews", "R2"), { clientId: "clientA", trainerId: "trainerT", rating: 1, comment: "Hidden", hidden: true });
 
         await setDoc(doc(db, "conversations", "R1"), {
@@ -123,7 +125,10 @@ const cases = [
     ["Client reads another user's profile", "deny", (db) => getDoc(doc(db, "users", "clientB")), "clientA"],
     ["Client reads payments", "deny", (db) => getDoc(doc(db, "payments", "P1")), "clientA"],
     ["New user registers as admin", "deny", (db) => setDoc(doc(db, "users", "newbie"), { role: "admin", email: "newbie@t.lt" }), "newbie"],
-    ["New user registers as client", "allow", (db) => setDoc(doc(db, "users", "newbie"), { role: "client", email: "newbie@t.lt" }), "newbie"],
+    ["New user registers as client", "allow", (db) => setDoc(doc(db, "users", "newbie"), { firstName: "Nina", lastName: "Newbie", role: "client", email: "newbie@t.lt" }), "newbie"],
+    ["New user registers with an empty name", "deny", (db) => setDoc(doc(db, "users", "newbie"), { firstName: "", lastName: "Newbie", role: "client", email: "newbie@t.lt" }), "newbie"],
+    ["New user registers with a 200 character name", "deny", (db) => setDoc(doc(db, "users", "newbie"), { firstName: "A".repeat(200), lastName: "Newbie", role: "client", email: "newbie@t.lt" }), "newbie"],
+    ["Client changes own name to a 200 character one", "deny", (db) => updateDoc(doc(db, "users", "clientA"), { firstName: "A".repeat(200) }), "clientA"],
     ["New user registers with an extra field", "deny", (db) => setDoc(doc(db, "users", "newbie"), { role: "client", email: "newbie@t.lt", credits: 99 }), "newbie"],
     ["Client reads a pending trainer", "deny", (db) => getDoc(doc(db, "trainers", "pendingP")), "clientA"],
     ["Client reads an approved trainer", "allow", (db) => getDoc(doc(db, "trainers", "trainerT")), "clientA"],
@@ -156,6 +161,8 @@ const cases = [
     ["Trainer registers with a non-existent location", "deny", (db) => setDoc(doc(db, "trainers", "trainerX"), newTrainer({ locationId: "NOPE" })), "trainerX"],
     ["Trainer registers with an extra field", "deny", (db) => setDoc(doc(db, "trainers", "trainerX"), newTrainer({ rating: 5 })), "trainerX"],
     ["Trainer creates own private profile", "allow", (db) => setDoc(doc(db, "trainers", "trainerX", "private", "profile"), { email: "trainerX@t.lt", cvPath: null, cvName: null }), "trainerX"],
+    ["Trainer creates private profile with another email", "deny", (db) => setDoc(doc(db, "trainers", "trainerX", "private", "profile"), { email: "other@t.lt", cvPath: null, cvName: null }), "trainerX"],
+    ["Trainer creates private profile with a foreign CV path", "deny", (db) => setDoc(doc(db, "trainers", "trainerX", "private", "profile"), { email: "trainerX@t.lt", cvPath: "trainers/trainerT/cv.pdf", cvName: "cv.pdf" }), "trainerX"],
     ["Trainer creates private profile with an extra field", "deny", (db) => setDoc(doc(db, "trainers", "trainerX", "private", "profile"), { email: "trainerX@t.lt", cvPath: null, cvName: null, admin: true }), "trainerX"],
     ["Trainer reads own private profile", "allow", (db) => getDoc(doc(db, "trainers", "trainerT", "private", "profile")), "trainerT"],
     ["Trainer edits own private profile", "deny", (db) => updateDoc(doc(db, "trainers", "trainerT", "private", "profile"), { email: "x@t.lt" }), "trainerT"],
@@ -270,6 +277,13 @@ const cases = [
     ["Author reads own hidden review", "allow", (db) => getDoc(doc(db, "reviews", "R2")), "clientA"],
     ["Trainer reads own hidden review", "allow", (db) => getDoc(doc(db, "reviews", "R2")), "trainerT"],
     ["Admin reads a hidden review", "allow", (db) => getDoc(doc(db, "reviews", "R2")), "admin"],
+    ["Trainer reads own weekly template", "allow", (db) => getDoc(doc(db, "scheduleTemplates", "trainerT")), "trainerT"],
+    ["Client reads a weekly template", "deny", (db) => getDoc(doc(db, "scheduleTemplates", "trainerT")), "clientA"],
+    ["Trainer writes own weekly template directly", "deny", (db) => setDoc(doc(db, "scheduleTemplates", "trainerT"), { enabled: true, rules: [], daysOff: [] }), "trainerT"],
+    ["Client reads own waitlist entry", "allow", (db) => getDoc(doc(db, "waitlist", "T1_clientA")), "clientA"],
+    ["Client B reads someone else's waitlist entry", "deny", (db) => getDoc(doc(db, "waitlist", "T1_clientA")), "clientB"],
+    ["Client joins a waitlist directly", "deny", (db) => setDoc(doc(db, "waitlist", "T1_clientB"), { clientId: "clientB", timeslotId: "T1", status: "waiting" }), "clientB"],
+    ["Client changes own waitlist status directly", "deny", (db) => updateDoc(doc(db, "waitlist", "T1_clientA"), { status: "offered" }), "clientA"],
     ["Client writes a review directly", "deny", (db) => setDoc(doc(db, "reviews", "R3"), { clientId: "clientA", trainerId: "trainerT", rating: 5, hidden: false }), "clientA"],
     ["Client edits own rating directly", "deny", (db) => updateDoc(doc(db, "reviews", "R1"), { rating: 1 }), "clientA"],
     ["Trainer replies directly", "deny", (db) => updateDoc(doc(db, "reviews", "R1"), { reply: { text: "Thanks" } }), "trainerT"],

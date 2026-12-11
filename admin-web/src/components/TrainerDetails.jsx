@@ -55,12 +55,12 @@ export default function TrainerDetails({ trainer, locations, onClose }) {
         };
     }, [trainer.id]);
 
-    //CV link from Storage
-    const cvPath = privateData?.cvPath;
+    //CV link from Storage. The path is built here, a path stored in the profile is never trusted
+    const hasCv = Boolean(privateData?.cvPath);
     useEffect(() => {
-        if (!cvPath) return;
+        if (!hasCv) return;
         let cancelled = false;
-        getDownloadURL(ref(storage, cvPath))
+        getDownloadURL(ref(storage, `trainers/${trainer.id}/cv.pdf`))
             .then((url) => {
                 if (!cancelled) setCvUrl(url);
             })
@@ -70,7 +70,7 @@ export default function TrainerDetails({ trainer, locations, onClose }) {
         return () => {
             cancelled = true;
         };
-    }, [cvPath]);
+    }, [hasCv, trainer.id]);
 
     function updateField(field, value) {
         setForm((f) => ({ ...f, [field]: value }));
@@ -247,7 +247,7 @@ export default function TrainerDetails({ trainer, locations, onClose }) {
                 <dd>
                     {privateData === null ? (
                     "Loading..."
-                    ) : !cvPath ? (
+                    ) : !hasCv ? (
                     "Not uploaded"
                     ) : cvUrl ? (
                     <a href={cvUrl} target="_blank" rel="noreferrer">

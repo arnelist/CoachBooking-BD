@@ -13,6 +13,7 @@ import { usePhotoUrl } from "../hooks/usePhotoUrl";
 import { uploadProfilePhoto, deleteProfilePhoto } from "../services/profilePhoto";
 import { Ionicons } from "@expo/vector-icons";
 import { exportMyData, deleteMyAccount } from "../services/account";
+import { commonStyles } from "../theme/commonStyles";
 
 //Settings of both roles: appearance, notifications and security and, for clients, data export and account deletion
 const PUSH_KINDS = [
@@ -251,6 +252,7 @@ export default function SettingsScreen() {
 }
 
 const makeStyles = (c) => StyleSheet.create({
+    ...commonStyles(c),
     container: { padding: 16, gap: 12 },
     card: {
         backgroundColor: c.surface,
@@ -261,7 +263,6 @@ const makeStyles = (c) => StyleSheet.create({
         gap: 8,
     },
     sectionTitle: { fontSize: 16, fontWeight: "700", color: c.text },
-    muted: { color: c.textMuted },
     row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
     rowLabel: { color: c.text, fontSize: 16 },
     button: {
@@ -274,8 +275,6 @@ const makeStyles = (c) => StyleSheet.create({
     buttonText: { color: c.text, fontWeight: "600", fontSize: 16 },
     danger: { borderColor: c.danger },
     dangerText: { color: c.danger, fontWeight: "600", fontSize: 16 },
-    disabled: { opacity: 0.4 },
-    error: { color: c.danger },
     input: { borderWidth: 1, borderColor: c.borderStrong, borderRadius: 8, padding: 12, color: c.text, backgroundColor: c.surface },
     backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", padding: 24 },
     dialog: { gap: 10 },

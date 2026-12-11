@@ -3,6 +3,8 @@ const { STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET } = require("./lib/config");
 const { stripe } = require("./lib/helpers");
 const { confirmReservation } = require("./lib/payments");
 const { activatePackage } = require("./lib/packages");
+const { audit } = require("./lib/audit");
+const { db } = require("./lib/config");
 
 //Stripe reports payment result
 exports.stripeWebhook = onRequest(
@@ -22,6 +24,12 @@ exports.stripeWebhook = onRequest(
         }
 
         const intent = event.data.object;
+        //A dispute is only recorded (IDs), the administrator handles it in the Stripe dashboard
+        if (event.type === "charge.dispute.created") {
+            await audit({ id: `stripe_${event.id}`, actorId: "stripe", action: "payment.dispute", targetType: "payment", targetId: String(intent.payment_intent) }).catch(() => {});
+            res.json({ received: true });
+            return;
+        }
         const reservationId = intent.metadata?.reservationId;
         const packageId = intent.metadata?.packageId;
 
@@ -31,6 +39,13 @@ exports.stripeWebhook = onRequest(
             }
             if (packageId && event.type === "payment_intent.succeeded") {
                 await activatePackage(packageId, intent);
+            }
+            if (event.type === "payment_intent.payment_failed") {
+                //Events can arrive out of order: only a payment that is still pending can fail
+                const ref = db.doc(`payments/${intent.id}`);
+                await db.runTransaction(async (tx) => {
+                    if ((await tx.get(ref)).data()?.status === "pending") tx.update(ref, { status: "failed" });
+                });
             }
             res.json({ received: true });
         } catch (e) {

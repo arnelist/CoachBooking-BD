@@ -1,10 +1,12 @@
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { FieldValue } = require("firebase-admin/firestore");
 const crypto = require("crypto");
-const { db, CHECKIN_SECRET, MAX_GPS_ACCURACY_METERS, STRIPE_SECRET_KEY, TRAINER_NO_SHOW_AFTER_MINUTES } = require("./lib/config");
-const { todayInVilnius, checkInSignature, distanceMeters, requireRole } = require("./lib/helpers");
+const { db, CHECKIN_SECRET, MAX_GPS_ACCURACY_METERS, STRIPE_SECRET_KEY, TRAINER_NO_SHOW_AFTER_MINUTES,
+    ATTENDANCE_OPEN_MINUTES, CLIENT_NO_SHOW_AFTER_MINUTES } = require("./lib/config");
+const { todayInVilnius, checkInSignature, distanceMeters, requireRole, failIf, isId } = require("./lib/helpers");
 const { enforceRateLimit } = require("./lib/rateLimit");
 const { refundReservation } = require("./lib/payments");
+const { dropProposal, readProposedSlot } = require("./lib/holds");
 
 //Phone position sent by the app: valid numbers and a GPS accuracy that is good enough
 function requirePosition(position) {
@@ -14,44 +16,30 @@ function requirePosition(position) {
         || Math.abs(position.longitude) > 180) {
         throw new HttpsError("invalid-argument", "Your location is missing.");
     }
-    if (position.accuracy > MAX_GPS_ACCURACY_METERS) {
-        throw new HttpsError("failed-precondition", "Your GPS accuracy is too weak. Move to an open area and try again.");
-    }
+    failIf(position.accuracy > MAX_GPS_ACCURACY_METERS, "failed-precondition", "Your GPS accuracy is too weak. Move to an open area and try again.");
     return position;
 }
 
 //Distance to the gym, rejected when outside its radius. Call it inside a transaction before any write
 async function requireAtLocation(tx, reservation, position, message) {
     const location = (await tx.get(db.doc(`locations/${reservation.locationId}`))).data();
-    if (!location || ![location.latitude, location.longitude, location.radiusMeters].every(Number.isFinite)) {
-        throw new HttpsError("failed-precondition", "This location has no coordinates yet. Ask the trainer to mark attendance.");
-    }
+    failIf(!location || ![location.latitude, location.longitude, location.radiusMeters].every(Number.isFinite), "failed-precondition", "This location has no coordinates yet. Ask the trainer to mark attendance.");
     const distance = distanceMeters(position.latitude, position.longitude, location.latitude, location.longitude);
-    if (distance > location.radiusMeters) {
-        throw new HttpsError("failed-precondition", `You are about ${Math.round(distance)} m from the gym. ${message}`);
-    }
+    failIf(distance > location.radiusMeters, "failed-precondition", `You are about ${Math.round(distance)} m from the gym. ${message}`);
     return distance;
 }
 
 //Trainer shows QR code for today's confirmed reservation
 exports.getCheckInCode = onCall({ secrets: [CHECKIN_SECRET] }, async (request) => {
-    if (!request.auth) throw new HttpsError("unauthenticated", "Please log in again.");
+    failIf(!request.auth, "unauthenticated", "Please log in again.");
 
     const reservationId = request.data?.reservationId;
-    if (typeof reservationId !== "string" || reservationId === "") {
-        throw new HttpsError("invalid-argument", "Reservation is missing.");
-    }
+    failIf(!isId(reservationId), "invalid-argument", "Reservation is missing.");
 
     const reservation = (await db.doc(`reservations/${reservationId}`).get()).data();
-    if (!reservation || reservation.trainerId !== request.auth.uid) {
-        throw new HttpsError("not-found", "Reservation not found.");
-    }
-    if (reservation.status !== "confirmed") {
-        throw new HttpsError("failed-precondition", "This reservation can't be checked in.");
-    }
-    if (reservation.date !== todayInVilnius()) {
-        throw new HttpsError("failed-precondition", "Check-in is only possible on the training day.");
-    }
+    failIf(!reservation || reservation.trainerId !== request.auth.uid, "not-found", "Reservation not found.");
+    failIf(reservation.status !== "confirmed", "failed-precondition", "This reservation can't be checked in.");
+    failIf(reservation.date !== todayInVilnius(), "failed-precondition", "Check-in is only possible on the training day.");
 
     //The trainer is at the session, so the client can no longer report a no-show
     if (!reservation.trainerPresentAt) {
@@ -62,19 +50,15 @@ exports.getCheckInCode = onCall({ secrets: [CHECKIN_SECRET] }, async (request) =
 
 //Client scans QR code
 exports.checkIn = onCall({ secrets: [CHECKIN_SECRET] }, async (request) => {
-    if (!request.auth) throw new HttpsError("unauthenticated", "Please log in again.");
+    failIf(!request.auth, "unauthenticated", "Please log in again.");
     await enforceRateLimit(request.auth.uid, "checkIn");
 
     const reservationId = request.data?.reservationId;
     const code = request.data?.code;
-    if (typeof reservationId !== "string" || reservationId === "" || typeof code !== "string") {
-        throw new HttpsError("invalid-argument", "Reservation or code is missing.");
-    }
+    failIf(!isId(reservationId) || typeof code !== "string", "invalid-argument", "Reservation or code is missing.");
 
     const [codeReservationId, signature = ""] = code.split(".");
-    if (codeReservationId !== reservationId) {
-        throw new HttpsError("invalid-argument", "This code is not for this reservation.");
-    }
+    failIf(codeReservationId !== reservationId, "invalid-argument", "This code is not for this reservation.");
 
     const position = requirePosition(request.data?.position);
 
@@ -82,25 +66,15 @@ exports.checkIn = onCall({ secrets: [CHECKIN_SECRET] }, async (request) => {
 
     await db.runTransaction(async (tx) => {
         const reservation = (await tx.get(reservationRef)).data();
-        if (!reservation || reservation.clientId !== request.auth.uid) {
-            throw new HttpsError("not-found", "Reservation not found.");
-        }
-        if (reservation.status === "checkedIn") {
-            throw new HttpsError("already-exists", "You are already checked in.");
-        }
-        if (reservation.status !== "confirmed") {
-            throw new HttpsError("failed-precondition", "This reservation can't be checked in.");
-        }
+        failIf(!reservation || reservation.clientId !== request.auth.uid, "not-found", "Reservation not found.");
+        failIf(reservation.status === "checkedIn", "already-exists", "You are already checked in.");
+        failIf(reservation.status !== "confirmed", "failed-precondition", "This reservation can't be checked in.");
 
         //Constant-time comparison, so the signature can't be guessed by timing
         const expected = Buffer.from(checkInSignature(reservationId, reservation.date));
         const given = Buffer.from(signature);
-        if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
-            throw new HttpsError("invalid-argument", "This code is not valid for your reservation.");
-        }
-        if (reservation.date !== todayInVilnius()) {
-            throw new HttpsError("failed-precondition", `This code is valid on ${reservation.date}.`);
-        }
+        failIf(given.length !== expected.length || !crypto.timingSafeEqual(given, expected), "invalid-argument", "This code is not valid for your reservation.");
+        failIf(reservation.date !== todayInVilnius(), "failed-precondition", `This code is valid on ${reservation.date}.`);
 
         const distance = await requireAtLocation(tx, reservation, position, "Check-in only works at the location.");
 
@@ -116,31 +90,27 @@ exports.checkIn = onCall({ secrets: [CHECKIN_SECRET] }, async (request) => {
 
 //If scanning fails, trainer marks attendance manually
 exports.markAttendance = onCall(async (request) => {
-    if (!request.auth) throw new HttpsError("unauthenticated", "Please log in again.");
+    failIf(!request.auth, "unauthenticated", "Please log in again.");
 
+    await enforceRateLimit(request.auth.uid, "markAttendance");
     const reservationId = request.data?.reservationId;
     const attended = request.data?.attended;
-    if (typeof reservationId !== "string" || reservationId === "" || typeof attended !== "boolean") {
-        throw new HttpsError("invalid-argument", "Reservation or attendance is missing.");
-    }
+    failIf(!isId(reservationId) || typeof attended !== "boolean", "invalid-argument", "Reservation or attendance is missing.");
 
     const reservationRef = db.doc(`reservations/${reservationId}`);
 
     await db.runTransaction(async (tx) => {
         const reservation = (await tx.get(reservationRef)).data();
-        if (!reservation || reservation.trainerId !== request.auth.uid) {
-            throw new HttpsError("not-found", "Reservation not found.");
-        }
-        if (reservation.status !== "confirmed") {
-            throw new HttpsError("failed-precondition", "Attendance is already marked or the reservation is cancelled.");
-        }
-        if (reservation.date > todayInVilnius()) {
-            throw new HttpsError("failed-precondition", "Attendance can be marked from the training day.");
-        }
-        if (!attended && reservation.startAt.toMillis() > Date.now()) {
-            throw new HttpsError("failed-precondition", "No-show can be marked only after the training starts.");
-        }
+        failIf(!reservation || reservation.trainerId !== request.auth.uid, "not-found", "Reservation not found.");
+        failIf(reservation.status !== "confirmed", "failed-precondition", "Attendance is already marked or the reservation is cancelled.");
+        //Attendance only around the session, a no-show only after a grace period: the trainer cannot mark a whole day in advance
+        const startMs = reservation.startAt.toMillis();
+        failIf(Date.now() < startMs - ATTENDANCE_OPEN_MINUTES * 60 * 1000, "failed-precondition", `Attendance can be marked from ${ATTENDANCE_OPEN_MINUTES} minutes before the start.`);
+        failIf(!attended && Date.now() < startMs + CLIENT_NO_SHOW_AFTER_MINUTES * 60 * 1000, "failed-precondition", `A no-show can be marked ${CLIENT_NO_SHOW_AFTER_MINUTES} minutes after the start.`);
 
+        //A reschedule proposal that is still open ends with the session
+        const proposed = await readProposedSlot(tx, reservation);
+        if (reservation.proposal) dropProposal(tx, reservationRef, reservationId, reservation.proposal, proposed);
         tx.update(
             reservationRef,
             attended
@@ -154,27 +124,22 @@ exports.markAttendance = onCall(async (request) => {
 //Client reports that the trainer did not come. Pays back automatically
 exports.reportTrainerNoShow = onCall({ secrets: [STRIPE_SECRET_KEY] }, async (request) => {
     const uid = requireRole(request, "client", "Only clients can report a trainer no-show.");
+    await enforceRateLimit(uid, "reportTrainerNoShow");
     const reservationId = request.data?.reservationId;
-    if (typeof reservationId !== "string" || reservationId === "") {
-        throw new HttpsError("invalid-argument", "Reservation is missing.");
-    }
+    failIf(!isId(reservationId), "invalid-argument", "Reservation is missing.");
     //The client must be at the gym, otherwise anyone could skip a session and ask for the money back
     const position = requirePosition(request.data?.position);
     const ref = db.doc(`reservations/${reservationId}`);
 
     await db.runTransaction(async (tx) => {
         const r = (await tx.get(ref)).data();
-        if (!r || r.clientId !== uid) throw new HttpsError("not-found", "Reservation not found.");
-        if (r.status !== "confirmed") {
-            throw new HttpsError("failed-precondition", "Attendance is already marked or the reservation is cancelled.");
-        }
-        if (Date.now() < r.startAt.toMillis() + TRAINER_NO_SHOW_AFTER_MINUTES * 60 * 1000) {
-            throw new HttpsError("failed-precondition", `You can report this ${TRAINER_NO_SHOW_AFTER_MINUTES} minutes after the start.`);
-        }
-        if (r.trainerPresentAt) {
-            throw new HttpsError("failed-precondition", "The trainer has already opened the check-in code, so this session can't be reported. Contact support if this is wrong.");
-        }
+        failIf(!r || r.clientId !== uid, "not-found", "Reservation not found.");
+        failIf(r.status !== "confirmed", "failed-precondition", "Attendance is already marked or the reservation is cancelled.");
+        failIf(Date.now() < r.startAt.toMillis() + TRAINER_NO_SHOW_AFTER_MINUTES * 60 * 1000, "failed-precondition", `You can report this ${TRAINER_NO_SHOW_AFTER_MINUTES} minutes after the start.`);
+        failIf(r.trainerPresentAt, "failed-precondition", "The trainer has already opened the check-in code, so this session can't be reported. Contact support if this is wrong.");
         await requireAtLocation(tx, r, position, "You can report a no-show only at the location.");
+        const proposed = await readProposedSlot(tx, r);
+        if (r.proposal) dropProposal(tx, ref, reservationId, r.proposal, proposed);
         tx.update(ref, { status: "trainerNoShow", reportedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
     });
 

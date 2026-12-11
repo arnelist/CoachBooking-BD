@@ -56,6 +56,9 @@ export function openNotification(data) {
             initial: false,
         });
     }
+    if (data?.type === "ticket" && navigationRef.isReady()) {
+        navigationRef.navigate("Profile", { screen: "Ticket", params: { ticketId: data.ticketId }, initial: false });
+    }
     if (data?.type === "reservation" && navigationRef.isReady()) navigationRef.navigate("Reservations");
 }
 

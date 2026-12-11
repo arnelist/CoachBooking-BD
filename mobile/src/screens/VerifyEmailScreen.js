@@ -6,6 +6,7 @@ import { logOut } from '../services/auth';
 import { auth } from '../services/firebase';
 import { useAuth } from '../context/AuthContext';
 import { authErrorMessage } from '../utils/authErrors';
+import { commonStyles } from "../theme/commonStyles";
 
 const RESEND_SECONDS = 60;
 const CHECK_SECONDS = 4;
@@ -113,6 +114,7 @@ export default function VerifyEmailScreen() {
 }
 
 const makeStyles = (c) => StyleSheet.create({
+    ...commonStyles(c),
     container: { flex: 1, justifyContent: 'center', padding: 24, gap: 12 },
     title: { fontSize: 26, fontWeight: '700', color: c.text, textAlign: 'center' },
     text: { color: c.textMuted, textAlign: 'center' },
@@ -121,7 +123,6 @@ const makeStyles = (c) => StyleSheet.create({
     buttonText: { color: c.onPrimary, fontWeight: '600' },
     outline: { borderWidth: 1, borderColor: c.primary, borderRadius: 8, padding: 14, alignItems: 'center' },
     outlineText: { fontWeight: '600', color: c.text },
-    disabled: { opacity: 0.4 },
     input: { borderWidth: 1, borderColor: c.borderStrong, borderRadius: 8, padding: 12, color: c.text, backgroundColor: c.surface },
     link: { color: c.accent, textAlign: 'center', marginTop: 8 },
 });

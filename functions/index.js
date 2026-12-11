@@ -3,6 +3,7 @@ require("./lib/config");
 
 module.exports = {
     ...require("./reservations"),
+    ...require("./reschedule"),
     ...require("./payments"),
     ...require("./scheduled"),
     ...require("./checkin"),
@@ -18,4 +19,7 @@ module.exports = {
     ...require("./support"),
     ...require("./account"),
     ...require("./reviews"),
+    ...require("./stats"),
+    ...require("./waitlist"),
+    ...require("./schedule"),
 };

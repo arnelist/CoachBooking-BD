@@ -14,6 +14,7 @@ import {
   where,
 } from "firebase/firestore";
 import { db } from "../firebase";
+import MapPicker from "../components/MapPicker";
 
 const EMPTY_FORM = { name: "", address: "", order: "", active: true, latitude: "", longitude: "", radius: "150" };
 
@@ -233,8 +234,15 @@ export default function LocationsPage() {
           </label>
         </div>
         <p className="muted">
-          Tip: right-click the place in Google Maps, click the coordinates to copy them, then paste both into Latitude.
+          Click the map to choose the place, the circle is the check-in radius. You can also paste coordinates from Google Maps into Latitude.
         </p>
+        <MapPicker
+          key={editingId ?? "new"}
+          latitude={form.latitude}
+          longitude={form.longitude}
+          radius={form.radius}
+          onPick={(latitude, longitude) => setForm((f) => ({ ...f, latitude, longitude }))}
+        />
 
         <label className="checkbox">
           <input

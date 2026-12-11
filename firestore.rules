@@ -11,6 +11,8 @@ service cloud.firestore {
             && request.resource.data.pushPrefs.keys().hasOnly(["message", "reservation", "reminder"])
             && request.resource.data.pushPrefs.values().hasOnly([true, false]));
     }
+    //First and last name: text of a sensible length (names are copied into reservations, reviews and e-mails)
+    function validName(v) { return v is string && v.size() >= 1 && v.size() <= 50; }
     function isAdmin() { return signedIn() && request.auth.token.role == "admin"; }
 
     //user sees self, admin sees all
@@ -18,6 +20,8 @@ service cloud.firestore {
       allow read: if isSelf(uid) || isAdmin();
       allow create: if isSelf(uid)
         && request.resource.data.keys().hasOnly(["firstName", "lastName", "email", "role", "createdAt", "updatedAt"])
+        && validName(request.resource.data.firstName)
+        && validName(request.resource.data.lastName)
         && request.resource.data.role in ["client", "trainer"]
         && request.resource.data.email == request.auth.token.email;
       //Only the owner changes push and email preferences, the admin can still edit the name
@@ -26,6 +30,8 @@ service cloud.firestore {
         && (!("pushPrefs" in request.resource.data.diff(resource.data).affectedKeys()) || isSelf(uid))
         && (!("emailNotifications" in request.resource.data.diff(resource.data).affectedKeys())
             || (isSelf(uid) && request.resource.data.emailNotifications is bool))
+        && validName(request.resource.data.firstName)
+        && validName(request.resource.data.lastName)
         && validPushPrefs();
       allow delete: if false;
       //In-app notifications are written by the server; the owner reads them, marks them as read and deletes them
@@ -45,6 +51,8 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(["firstName", "lastName", "specialization", "education", "description",
           "hourlyRateCents", "locationId", "status", "rejectionReason", "active", "reviewedAt", "createdAt", "updatedAt"])
         && getAfter(/databases/$(database)/documents/users/$(uid)).data.role == "trainer"
+        && validName(request.resource.data.firstName)
+        && validName(request.resource.data.lastName)
         && request.resource.data.status == "pending"
         && request.resource.data.active == true
         && request.resource.data.specialization is string
@@ -68,6 +76,9 @@ service cloud.firestore {
         allow create: if isSelf(uid)
           && doc == "profile"
           && request.resource.data.keys().hasOnly(["email", "cvPath", "cvName"])
+          && request.resource.data.email == request.auth.token.email
+          && (request.resource.data.cvPath == null || request.resource.data.cvPath == "trainers/" + uid + "/cv.pdf")
+          && (request.resource.data.cvName == null || (request.resource.data.cvName is string && request.resource.data.cvName.size() <= 200))
           && getAfter(/databases/$(database)/documents/users/$(uid)).data.role == "trainer";
         allow update, delete: if false;
       }
@@ -96,6 +107,18 @@ service cloud.firestore {
         && resource.data.trainerId == request.auth.uid
         && resource.data.status == "free";
       allow update: if false;
+    }
+
+    //scheduleTemplates: a trainer reads own weekly template, changes via Cloud functions
+    match /scheduleTemplates/{id} {
+      allow read: if signedIn() && id == request.auth.uid;
+      allow write: if false;
+    }
+
+    //waitlist: a client reads own entries, all changes via Cloud functions
+    match /waitlist/{id} {
+      allow read: if signedIn() && resource.data.clientId == request.auth.uid;
+      allow write: if false;
     }
 
     //reservations: client sees own, trainer sees assigned, changes via Cloud functions

@@ -9,6 +9,7 @@ import { paymentSheetParams } from "../utils/stripe";
 import { formatPrice } from "../utils/price";
 import { authErrorMessage } from "../utils/authErrors";
 import { describeCredits } from "../utils/packages";
+import { commonStyles } from "../theme/commonStyles";
 
 const MAX_SESSIONS = 40; //the server enforces the same limit
 const DURATIONS = [30, 45, 60, 90, 120]; //same as SLOT_DURATIONS on the server, the server checks it again
@@ -187,7 +188,7 @@ function OfferRow({ offer, selected, onPress }) {
 }
 
 const makeStyles = (c) => StyleSheet.create({
-    screen: { flex: 1 },
+    ...commonStyles(c),
     center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 12 },
     container: { padding: 16, gap: 10 },
     title: { fontSize: 22, fontWeight: "700", color: c.text },
@@ -203,7 +204,6 @@ const makeStyles = (c) => StyleSheet.create({
     },
     offerActive: { backgroundColor: c.primary, borderColor: c.primary },
     offerTitle: { fontSize: 16, fontWeight: "600", color: c.text },
-    textOnDark: { color: c.onPrimary },
     stepRow: { flexDirection: "row", alignItems: "center", gap: 12 },
     stepLabel: { flex: 1, fontSize: 16, color: c.text },
     stepButton: {
@@ -237,6 +237,4 @@ const makeStyles = (c) => StyleSheet.create({
         backgroundColor: c.surface,
     },
     button: { backgroundColor: c.primary, padding: 14, borderRadius: 8, alignItems: "center", alignSelf: "stretch" },
-    buttonDisabled: { opacity: 0.4 },
-    buttonText: { color: c.onPrimary, fontWeight: "600", fontSize: 16 },
 });

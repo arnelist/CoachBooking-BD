@@ -45,7 +45,7 @@ async function removeTrainerData(trainerId, { adminId, action }) {
     //3. Data is deleted only after money is actually returned
     const unrefunded = await reservationsQuery
         .where("status", "==", "cancelled")
-        .where("paymentStatus", "==", "paid")
+        .where("paymentStatus", "in", ["paid", "credit"]) //a credit that was not returned counts too
         .get();
     try {
         for (const d of unrefunded.docs) await refundReservation(d.id);
@@ -76,6 +76,11 @@ async function removeTrainerData(trainerId, { adminId, action }) {
     //4. Trainer data
     await deleteDocs((await reservationsQuery.get()).docs);
     await deleteDocs((await db.collection("timeslots").where("trainerId", "==", trainerId).get()).docs);
+    //Weekly template, waitlist entries and the reviews of the trainer (they carry client names)
+    await db.doc(`scheduleTemplates/${trainerId}`).delete();
+    for (const collection of ["waitlist", "reviews"]) {
+        await deleteDocs((await db.collection(collection).where("trainerId", "==", trainerId).get()).docs);
+    }
     //Chat history is kept for the client (retention policy is not decided yet), only the trainer's name is removed
     const writer = db.bulkWriter();
     (await db.collection("conversations").where("trainerId", "==", trainerId).get()).docs

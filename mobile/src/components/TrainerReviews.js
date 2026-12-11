@@ -5,6 +5,7 @@ import { db } from "../services/firebase";
 import { useTheme } from "../context/ThemeContext";
 import { ratingAverage } from "../utils/reviews";
 import Stars from "./Stars";
+import { commonStyles } from "../theme/commonStyles";
 
 const SHOWN = 10;
 const COLLAPSED = 3;
@@ -79,9 +80,9 @@ export default function TrainerReviews({ trainerId, trainer, renderAction }) {
 }
 
 const makeStyles = (c) => StyleSheet.create({
+    ...commonStyles(c),
     section: { gap: 10 },
     header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-    title: { fontSize: 16, fontWeight: "700", color: c.text },
     link: { color: c.accent, fontSize: 13 },
     summary: { flexDirection: "row", alignItems: "center", gap: 12 },
     average: { fontSize: 32, fontWeight: "700", color: c.text },

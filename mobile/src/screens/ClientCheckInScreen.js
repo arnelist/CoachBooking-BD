@@ -1,30 +1,23 @@
+import { useReservation } from "../hooks/useReservation";
 import { useTheme } from "../context/ThemeContext";
-import { useEffect, useRef, useState, useMemo } from "react";
+import { useRef, useState, useMemo } from "react";
 import { View, Text, Pressable, ActivityIndicator, Alert, Linking, StyleSheet } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
-import { doc, onSnapshot } from "firebase/firestore";
-import { db } from "../services/firebase";
 import { checkIn } from "../services/reservations";
 import { authErrorMessage } from "../utils/authErrors";
 import * as Location from "expo-location";
+import { commonStyles } from "../theme/commonStyles";
 
 export default function ClientCheckInScreen({ route, navigation }) {
     const { colors } = useTheme();
     const styles = useMemo(() => makeStyles(colors), [colors]);
     const { reservationId } = route.params;
     const [permission, requestPermission] = useCameraPermissions();
-    const [reservation, setReservation] = useState(undefined); // undefined - loading, null - not found
+    const reservation = useReservation(reservationId);
     const [busy, setBusy] = useState(false);
     //Camera reports the same code many times per second, only the first one counts
     const busyRef = useRef(false);
 
-    useEffect(() => {
-        return onSnapshot(
-            doc(db, "reservations", reservationId),
-            (snap) => setReservation(snap.exists() ? { id: snap.id, ...snap.data() } : null),
-            () => setReservation(null)
-        );
-    }, [reservationId]);
 
     async function handleScan({ data }) {
         if (busyRef.current) return;
@@ -130,6 +123,7 @@ export default function ClientCheckInScreen({ route, navigation }) {
 }
 
 const makeStyles = (c) => StyleSheet.create({
+    ...commonStyles(c),
     center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, gap: 12 },
     container: { flex: 1, padding: 16, gap: 12 },
     muted: { color: c.textMuted, textAlign: "center" },
@@ -158,7 +152,5 @@ const makeStyles = (c) => StyleSheet.create({
     },
     cardTitle: { fontSize: 16, fontWeight: "700", color: c.text },
     doneTitle: { fontSize: 22, fontWeight: "700", color: c.text },
-    button: { backgroundColor: c.primary, padding: 14, borderRadius: 8, alignItems: "center" },
     fullWidth: { alignSelf: "stretch", marginTop: 8 },
-    buttonText: { color: c.onPrimary, fontWeight: "600", fontSize: 16 },
 });

@@ -152,6 +152,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); o
 .btn-small { padding: 5px 10px; font-size: 13px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .actions .btn { white-space: nowrap; }
+.table td:last-child .actions { flex-wrap: nowrap; } /* the narrow last column would otherwise stack the buttons */
 
 /* State badges */
 .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
@@ -216,3 +217,12 @@ textarea { resize: vertical; }
 .form-row { flex-wrap: wrap; }
 .form-row > * { min-width: 200px; }
 .form-row > .narrow-field { min-width: 0; }
+
+/* Statistics */
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.stat { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; }
+.stat-value { font-size: 26px; }
+.inline-label { flex-direction: row; align-items: center; gap: 6px; font-size: 14px; }
+
+/* Map picker */
+.map-picker { height: 280px; width: 100%; border-radius: 8px; border: 1px solid var(--border); z-index: 0; }

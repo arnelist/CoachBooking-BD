@@ -1,6 +1,7 @@
 import { useTheme } from "../context/ThemeContext";
 import { useMemo } from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
+import { commonStyles } from "../theme/commonStyles";
 
 export default function DayPicker({ days, value, onChange }) {
     const { colors } = useTheme();
@@ -26,6 +27,7 @@ export default function DayPicker({ days, value, onChange }) {
 }
 
 const makeStyles = (c) => StyleSheet.create({
+    ...commonStyles(c),
     days: { flexDirection: "row", gap: 6 },
     day: {
         flex: 1,
@@ -40,5 +42,4 @@ const makeStyles = (c) => StyleSheet.create({
     dayWeek: { fontSize: 12, color: c.textMuted },
     dayNumber: { fontSize: 18, fontWeight: "700", color: c.text },
     dayMonth: { fontSize: 11, color: c.textMuted },
-    textOnDark: { color: c.onPrimary },
 });

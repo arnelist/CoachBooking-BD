@@ -1,4 +1,4 @@
-const { db, SLOT_DURATIONS, PACKAGE_SIZES, PACKAGE_DISCOUNT_PERCENT, BUNDLE_SETS, BUNDLE_DISCOUNT_PERCENT, PACKAGE_VALID_DAYS, PACKAGE_RETURN_DAYS, CUSTOM_BUNDLE_MAX_SESSIONS, CUSTOM_BUNDLE_DISCOUNTS } = require("./config");
+const { db, CURRENCY, SLOT_DURATIONS, PACKAGE_SIZES, PACKAGE_DISCOUNT_PERCENT, BUNDLE_SETS, BUNDLE_DISCOUNT_PERCENT, PACKAGE_VALID_DAYS, PACKAGE_RETURN_DAYS, CUSTOM_BUNDLE_MAX_SESSIONS, CUSTOM_BUNDLE_DISCOUNTS, DAY_MS } = require("./config");
 const { FieldValue, Timestamp } = require("firebase-admin/firestore");
 const { stripe } = require("./helpers");
 
@@ -38,7 +38,7 @@ function customOffer(hourlyRateCents, cart) {
     const credits = {};
     let total = 0;
     for (const [minutes, count] of Object.entries(cart)) {
-        if (!SLOT_DURATIONS.includes(Number(minutes)) || !Number.isInteger(count) || count < 0) return null;
+        if (String(Number(minutes)) !== minutes || !SLOT_DURATIONS.includes(Number(minutes)) || !Number.isInteger(count) || count < 0) return null;
         if (count > 0) credits[minutes] = count;
         total += count;
     }
@@ -50,13 +50,18 @@ function customOffer(hourlyRateCents, cart) {
 //Payment succeeded: credits become usable. Safe to call again (Stripe retries webhooks)
 async function activatePackage(packageId, intent) {
     const ref = db.doc(`creditPackages/${packageId}`);
-    await db.runTransaction(async (tx) => {
+    const ledger = db.collection("creditLedger").doc(`grant_${packageId}`);
+    //Money that cannot become credits (no such package, a wrong amount, a package that was cancelled meanwhile) is returned.
+    //A package that was granted before is a repeated webhook and changes nothing
+    const refundIt = await db.runTransaction(async (tx) => {
         const pkg = (await tx.get(ref)).data();
-        if (!pkg || pkg.status !== "pending") return; //already active, expired or unknown
-        const ledger = db.collection("creditLedger").doc(`grant_${packageId}`);
+        if ((await tx.get(ledger)).exists) return false;
+        if (!pkg || pkg.status !== "pending") return true;
+        if (intent.amount !== pkg.priceCents || intent.currency !== CURRENCY) return true;
         tx.update(ref, {
             status: "active",
-            expiresAt: Timestamp.fromMillis(Date.now() + PACKAGE_VALID_DAYS * 24 * 3600 * 1000),
+            paidAt: FieldValue.serverTimestamp(),
+            expiresAt: Timestamp.fromMillis(Date.now() + PACKAGE_VALID_DAYS * DAY_MS),
             updatedAt: FieldValue.serverTimestamp(),
         });
         //The ledger is never edited. Fixed ID makes a second grant impossible
@@ -64,7 +69,9 @@ async function activatePackage(packageId, intent) {
             packageId, clientId: pkg.clientId, trainerId: pkg.trainerId,
             type: "granted", credits: pkg.credits, createdAt: FieldValue.serverTimestamp(),
         });
+        return false;
     });
+    if (refundIt) await stripe().refunds.create({ payment_intent: intent.id }, { idempotencyKey: `refund-${intent.id}` });
 }
 
 //A cancelled session gives its credit back. Safe to call twice: the ledger entry has a fixed ID
@@ -78,7 +85,7 @@ async function returnCredit(reservationId) {
         if (!pkg) return;
 
         //Credit of an expired package would be lost, so the package lives a bit longer
-        const minExpiry = Date.now() + PACKAGE_RETURN_DAYS * 24 * 3600 * 1000;
+        const minExpiry = Date.now() + PACKAGE_RETURN_DAYS * DAY_MS;
         tx.update(packageRef, {
             [`credits.${reservation.durationMinutes}`]: FieldValue.increment(1),
             status: "active",
