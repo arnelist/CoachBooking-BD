@@ -131,7 +131,7 @@ const COMPLETE_AFTER_HOURS = 24;
 //Session packages: sizes, discounts (percent) and how long credits are valid
 const PACKAGE_SIZES = [5, 10, 20];
 const PACKAGE_DISCOUNT_PERCENT = 10;
-const BUNDLE_SETS = [1, 2]; //the bundle holds this many credits of every duration
+const BUNDLE_SETS = [1, 2, 3]; //the bundle holds this many credits of every duration
 const BUNDLE_DISCOUNT_PERCENT = 20;
 const PACKAGE_VALID_DAYS = 90;
 const PACKAGE_RETURN_DAYS = 14;

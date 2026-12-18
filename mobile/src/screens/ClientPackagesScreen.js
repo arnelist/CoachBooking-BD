@@ -10,6 +10,7 @@ import { formatPrice } from "../utils/price";
 import { authErrorMessage } from "../utils/authErrors";
 import { describeCredits } from "../utils/packages";
 import { commonStyles } from "../theme/commonStyles";
+import { Ionicons } from "@expo/vector-icons";
 
 const MAX_SESSIONS = 40; //the server enforces the same limit
 const DURATIONS = [30, 45, 60, 90, 120]; //same as SLOT_DURATIONS on the server, the server checks it again
@@ -27,6 +28,10 @@ export default function ClientPackagesScreen({ route, navigation }) {
     const [packageId, setPackageId] = useState(null);
     const [paid, setPaid] = useState(false);
     const [activated, setActivated] = useState(false);
+    const [length, setLength] = useState(60);          // which session length's offers are shown
+    const [showCustom, setShowCustom] = useState(false); // "Build your own" expanded
+    const [showEveryLength, setShowEveryLength] = useState(false);
+    const [showSingle, setShowSingle] = useState(true);
 
     useEffect(() => {
         getPackageOffers(trainerId)
@@ -117,40 +122,86 @@ export default function ClientPackagesScreen({ route, navigation }) {
     }
 
     //Single-duration packages grouped by length, bundles at the end
-    const singles = offers.filter((o) => o.key.startsWith("single_"));
+    const singles = offers.filter((o) => o.key.startsWith(`single_${length}_`));
     const bundles = offers.filter((o) => o.key.startsWith("bundle_"));
+
+    function chooseLength(minutes) {
+        setLength(minutes);
+        if (selected?.offerKey?.startsWith("single_")) setSelected(null);
+    }
+
+    function toggleSection(open, setOpen, prefix) {
+        if (open && selected?.offerKey?.startsWith(prefix)) setSelected(null);
+        setOpen(!open);
+    }
+
+    function toggleCustom() {
+        if (showCustom) {
+            setCart({});
+            if (selected?.cart) setSelected(null);
+        }
+        setShowCustom(!showCustom);
+    }
 
     return (
         <View style={styles.screen}>
             <ScrollView contentContainerStyle={styles.container}>
-                <Text style={styles.sectionTitle}>One session length</Text>
-                {singles.map((o) => <OfferRow key={o.key} offer={o} selected={selected?.offerKey === o.key} onPress={() => setSelected({ offerKey: o.key })} />)}
+                <Pressable style={styles.toggleRow} onPress={() => toggleSection(showSingle, setShowSingle, "single_")}>
+                    <Text style={styles.sectionTitle}>One session length</Text>
+                    <Ionicons name={showSingle ? "chevron-up" : "chevron-down"} size={20} color={colors.textMuted} />
+                </Pressable>
+                {showSingle && (
+                    <>
+                        <View style={styles.chips}>
+                            {DURATIONS.map((m) => (
+                                <Pressable key={m} style={[styles.chip, length === m && styles.chipActive]} onPress={() => chooseLength(m)}>
+                                    <Text style={[styles.chipText, length === m && styles.chipTextActive]}>{m} min</Text>
+                                </Pressable>
+                            ))}
+                        </View>
+                        {singles.map((o) => <OfferRow key={o.key} offer={o} selected={selected?.offerKey === o.key} onPress={() => setSelected({ offerKey: o.key })} />)}
+                    </>
+                )}
 
-                <Text style={styles.sectionTitle}>Bundle with every length</Text>
-                {bundles.map((o) => <OfferRow key={o.key} offer={o} selected={selected?.offerKey === o.key} onPress={() => setSelected({ offerKey: o.key })} />)}
+                <Pressable style={styles.toggleRow} onPress={() => toggleSection(showEveryLength, setShowEveryLength, "bundle_")}>
+                    <Text style={styles.sectionTitle}>Bundles with every length</Text>
+                    <Ionicons name={showEveryLength ? "chevron-up" : "chevron-down"} size={20} color={colors.textMuted} />
+                </Pressable>
+                {showEveryLength && (
+                    <>
+                        {bundles.map((o) => <OfferRow key={o.key} offer={o} selected={selected?.offerKey === o.key} onPress={() => setSelected({ offerKey: o.key })} />)}
+                    </>
+                )}
 
-                <Text style={styles.sectionTitle}>Build your own</Text>
-                <Text style={styles.muted}>The more sessions, the bigger the discount: 5+ sessions 10 %, 10+ 15 %, 20+ 20 %.</Text>
-                <Text style={styles.muted}>{total} / {MAX_SESSIONS} sessions in one purchase</Text>
-                {DURATIONS.map((minutes) => (
-                    <View key={minutes} style={styles.stepRow}>
-                        <Text style={styles.stepLabel}>{minutes} min</Text>
-                        <Pressable style={styles.stepButton} onPress={() => setCount(minutes, (cart[minutes] ?? 0) - 1)}><Text style={styles.stepText}>-</Text></Pressable>
-                        <TextInput
-                            style={styles.stepInput}
-                            value={String(cart[minutes] ?? 0)}
-                            onChangeText={(text) => setCount(minutes, parseInt(text.replace(/\D/g, ""), 10) || 0)}
-                            keyboardType="number-pad"
-                            maxLength={2}
-                            selectTextOnFocus
-                        />
-                        <Pressable
-                            style={[styles.stepButton, total >= MAX_SESSIONS && styles.buttonDisabled]}
-                            onPress={() => setCount(minutes, (cart[minutes] ?? 0) + 1)}
-                            disabled={total >= MAX_SESSIONS}
-                        ><Text style={styles.stepText}>+</Text></Pressable>
-                    </View>
-                ))}
+                <Pressable style={styles.toggleRow} onPress={toggleCustom}>
+                    <Text style={styles.sectionTitle}>Build your own</Text>
+                    <Ionicons name={showCustom ? "chevron-up" : "chevron-down"} size={20} color={colors.textMuted} />
+                </Pressable>
+                {showCustom && (
+                    <>
+                    <Text style={styles.muted}>The more sessions, the bigger the discount: 5+ sessions 10 %, 10+ 15 %, 20+ 20 %.</Text>
+                    <Text style={styles.muted}>{total} / {MAX_SESSIONS} sessions in one purchase</Text>
+                    {DURATIONS.map((minutes) => (
+                        <View key={minutes} style={styles.stepRow}>
+                            <Text style={styles.stepLabel}>{minutes} min</Text>
+                            <Pressable style={styles.stepButton} onPress={() => setCount(minutes, (cart[minutes] ?? 0) - 1)}><Text style={styles.stepText}>-</Text></Pressable>
+                            <TextInput
+                                style={styles.stepInput}
+                                value={String(cart[minutes] ?? 0)}
+                                onChangeText={(text) => setCount(minutes, parseInt(text.replace(/\D/g, ""), 10) || 0)}
+                                keyboardType="number-pad"
+                                maxLength={2}
+                                selectTextOnFocus
+                            />
+                            <Pressable
+                                style={[styles.stepButton, total >= MAX_SESSIONS && styles.buttonDisabled]}
+                                onPress={() => setCount(minutes, (cart[minutes] ?? 0) + 1)}
+                                disabled={total >= MAX_SESSIONS}
+                            ><Text style={styles.stepText}>+</Text></Pressable>
+                        </View>
+                    ))}
+                    </>
+                )}
             </ScrollView>
 
             <View style={styles.footer}>
@@ -237,4 +288,10 @@ const makeStyles = (c) => StyleSheet.create({
         backgroundColor: c.surface,
     },
     button: { backgroundColor: c.primary, padding: 14, borderRadius: 8, alignItems: "center", alignSelf: "stretch" },
+    chips: { flexDirection: "row", gap: 8 },
+    chip: { flex: 1, alignItems: "center", paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.surface },
+    chipActive: { backgroundColor: c.primary, borderColor: c.primary },
+    chipText: { color: c.text },
+    chipTextActive: { color: c.onPrimary },
+    toggleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 8 },
 });
