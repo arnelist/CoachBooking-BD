@@ -130,3 +130,25 @@ exports.onTimeslotFreed = onDocumentUpdated("timeslots/{id}", async (event) => {
     const after = event.data.after.data();
     if (["held", "booked", "proposed"].includes(before.status) && after.status === "free") await offerNext(event.params.id);
 });
+
+//The admin changed the trainer's name: active records show the new one
+exports.onTrainerRenamed = onDocumentUpdated("trainers/{uid}", async (event) => {
+    const before = event.data.before.data();
+    const after = event.data.after.data();
+    const name = `${after.firstName} ${after.lastName}`;
+    if (name === `${before.firstName} ${before.lastName}`) return;
+
+    const now = Date.now();
+    const keep = {
+        creditPackages: (d) => d.status === "active",
+        reservations: (d) => d.endAt.toMillis() > now,
+        waitlist: () => true,
+        conversations: () => true,
+    };
+    const writer = db.bulkWriter();
+    for (const [collection, isActive] of Object.entries(keep)) {
+        const snap = await db.collection(collection).where("trainerId", "==", event.params.uid).get();
+        snap.docs.filter((d) => isActive(d.data())).forEach((d) => writer.update(d.ref, { trainerName: name }));
+    }
+    await writer.close();
+});

@@ -1,5 +1,6 @@
 import { useTheme } from "../context/ThemeContext";
 import { useEffect, useRef, useState, useMemo } from "react";
+import { useHeaderHeight } from "@react-navigation/elements";
 import {
     View,
     Text,
@@ -9,7 +10,6 @@ import {
     ActivityIndicator,
     Alert,
     KeyboardAvoidingView,
-    Platform,
     StyleSheet,
 } from "react-native";
 import { useIsFocused } from "@react-navigation/native";
@@ -46,6 +46,7 @@ export default function ChatScreen({ route, navigation }) {
     const { user, profile } = useAuth();
     const { unreadField, otherName, otherIdField } = roleFields(profile.role);
     const focused = useIsFocused();
+    const headerHeight = useHeaderHeight();
 
     const [conversation, setConversation] = useState(undefined); // undefined - loading, null - not found
     const [reservation, setReservation] = useState(null);
@@ -214,10 +215,11 @@ export default function ChatScreen({ route, navigation }) {
     }
 
     return (
+        
         <KeyboardAvoidingView
             style={styles.screen}
-            behavior={Platform.OS === "ios" ? "padding" : undefined}
-            keyboardVerticalOffset={90}
+            behavior= "padding"
+            keyboardVerticalOffset={headerHeight}
         >
             <FlatList
                 inverted

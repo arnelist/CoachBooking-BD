@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useHeaderHeight } from "@react-navigation/elements";
 import {
     View, Text, TextInput, Pressable, ScrollView, ActivityIndicator, Alert,
-    KeyboardAvoidingView, Platform, StyleSheet,
+    KeyboardAvoidingView, StyleSheet,
 } from "react-native";
 import { collection, doc, onSnapshot, orderBy, query } from "firebase/firestore";
 import { db } from "../services/firebase";
@@ -20,6 +21,7 @@ export default function TicketScreen({ route, navigation }) {
     const [text, setText] = useState("");
     const [sending, setSending] = useState(false);
     const scrollRef = useRef(null);
+    const headerHeight = useHeaderHeight();
 
     useEffect(() => {
         return onSnapshot(
@@ -60,7 +62,11 @@ export default function TicketScreen({ route, navigation }) {
     const closed = ticket.status === "closed";
 
     return (
-        <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={90}>
+        <KeyboardAvoidingView 
+            style={styles.screen} 
+            behavior="padding"
+            keyboardVerticalOffset={headerHeight}
+        >
             <ScrollView
                 ref={scrollRef}
                 contentContainerStyle={styles.container}

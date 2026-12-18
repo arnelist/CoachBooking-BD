@@ -70,13 +70,21 @@ export function AuthProvider({ children }) {
     //Make sure the login token carries the role (also for accounts created before custom claims)
     useEffect(() => {
         if (!user || !profile?.role) return;
-        user.getIdTokenResult()
-            .then(async (token) => {
+        let cancelled = false;
+        let timer;
+        async function sync(attempt) {
+            try {
+                const token = await user.getIdTokenResult();
                 if (token.claims.role === profile.role) return;
                 await httpsCallable(functions, "syncRole")();
                 await user.getIdToken(true);
-            })
-            .catch((e) => console.warn("Role sync failed:", e.code));
+            } catch (e) {
+                if (!cancelled && attempt < 3) timer = setTimeout(() => sync(attempt + 1), 2000);
+                else console.warn("Role sync failed:", e.code);
+            }
+        }
+        sync(1);
+        return () => { cancelled = true; clearTimeout(timer); }
     }, [user, profile?.role]);
 
     //trainer state

@@ -36,6 +36,7 @@ export default function ScheduleTemplateScreen() {
     const [dayOff, setDayOff] = useState(null);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
+    const [ruleError, setRuleError] = useState("");
 
     const today = useMemo(() => toDateKey(new Date()), []);
     const dayOffOptions = useMemo(() => getNextDays(DAYS_OFF_AHEAD)
@@ -59,14 +60,14 @@ export default function ScheduleTemplateScreen() {
         weekdayOrder(a.weekday) - weekdayOrder(b.weekday) || a.startTime.localeCompare(b.startTime));
 
     function addRule() {
-        setError("");
-        if (!startTime) return setError("Choose a start time.");
+        setRuleError("");
+        if (!startTime) return setRuleError("Choose a start time.");
         const start = timeToMinutes(startTime);
         const end = start + duration;
-        if (end >= 24 * 60) return setError("The slot must end before midnight.");
+        if (end >= 24 * 60) return setRuleError("The slot must end before midnight.");
         const clash = rules.some((r) => r.weekday === weekday
             && start < timeToMinutes(r.startTime) + r.duration && timeToMinutes(r.startTime) < end);
-        if (clash) return setError(`${startTime}–${minutesToTime(end)} overlaps another slot of this weekday.`);
+        if (clash) return setRuleError(`${startTime}–${minutesToTime(end)} overlaps another slot of this weekday.`);
         setRules([...rules, { weekday, startTime, duration }]);
         setStartTime(null);
     }
@@ -113,6 +114,7 @@ export default function ScheduleTemplateScreen() {
                 <Pressable style={styles.outline} onPress={addRule}>
                     <Text style={styles.outlineText}>Add to template</Text>
                 </Pressable>
+                {!!ruleError && <Text style={styles.error}>{ruleError}</Text>}
             </View>
 
             <Text style={styles.title}>Weekly slots</Text>

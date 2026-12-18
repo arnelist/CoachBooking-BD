@@ -15,11 +15,14 @@ export default function TrainerCancelScreen({ route, navigation }) {
     const [reason, setReason] = useState("");
     const [saving, setSaving] = useState(false);
 
+    const refundText = (r) => r.packageId
+        ? "will get the session credit back"
+        : `will be refunded ${formatPrice(r.priceCents)}`;
 
     function confirmCancel() {
         Alert.alert(
             "Cancel reservation?",
-            `${reservation.clientName} will be refunded ${formatPrice(reservation.priceCents)} and will see your reason.`,
+            `${reservation.clientName} ${refundText(reservation)} and will see your reason.`,
             [
                 { text: "Keep", style: "cancel" },
                 { text: "Cancel", style: "destructive", onPress: handleCancel },
@@ -75,7 +78,7 @@ export default function TrainerCancelScreen({ route, navigation }) {
                 multiline
                 maxLength={200}
             />
-            <Text style={styles.hint}>The client will see this reason. The payment will be refunded.</Text>
+            <Text style={styles.hint}>The client will see this reason. {reservation.packageId ? "The credit will be returned." : "The payment will be refunded."}</Text>
 
             <Pressable
                 style={[styles.button, (!valid || saving) && styles.buttonDisabled]}

@@ -96,7 +96,18 @@ export default function ClientCheckoutScreen({ route, navigation }) {
         );
     }
 
-    const remaining = Math.max(0, reservation.holdExpiresAt.toMillis() - now);
+    if (reservation.status === "cancelled") {
+        return (
+            <View style={styles.center}>
+                <Text style={styles.muted}>This reservation was cancelled.</Text>
+                <Pressable style={[styles.button, styles.fullWidth]} onPress={() => navigation.popToTop()}>
+                    <Text style={styles.buttonText}>Done</Text>
+                </Pressable>
+            </View>
+        );
+    }
+    
+    const remaining = isPending ? Math.max(0, reservation.holdExpiresAt.toMillis() - now) : 0;
     const canPay = isPending && remaining > 0 && sheetReady && !paying;
 
     return (
