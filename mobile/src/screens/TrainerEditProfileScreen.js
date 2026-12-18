@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
-import { Text, TextInput, Pressable, ActivityIndicator, ScrollView, Alert, StyleSheet } from "react-native";
+import { Text, TextInput, Pressable, ActivityIndicator, Alert, StyleSheet } from "react-native";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import { updateTrainerProfile } from "../services/trainers";
 import { parsePriceToCents } from "../utils/price";
 import { authErrorMessage } from "../utils/authErrors";
 import { commonStyles } from "../theme/commonStyles";
+import KeyboardScroll from "../components/KeyboardScroll";
 
 export default function TrainerEditProfileScreen({ navigation }) {
     const { colors } = useTheme();
@@ -48,7 +49,7 @@ export default function TrainerEditProfileScreen({ navigation }) {
     }
 
     return (
-        <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <KeyboardScroll contentContainerStyle={styles.container} >
             <Text style={styles.label}>Specialization</Text>
             <TextInput style={styles.input} value={specialization} onChangeText={setSpecialization}
                 maxLength={80} placeholderTextColor={colors.textFaint} />
@@ -70,7 +71,7 @@ export default function TrainerEditProfileScreen({ navigation }) {
             <Pressable style={styles.button} onPress={handleSave} disabled={saving}>
                 {saving ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.buttonText}>Save</Text>}
             </Pressable>
-        </ScrollView>
+        </KeyboardScroll>
     );
 }
 

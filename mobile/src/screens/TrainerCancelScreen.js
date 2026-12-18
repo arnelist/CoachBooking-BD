@@ -1,11 +1,12 @@
 import { useReservation } from "../hooks/useReservation";
 import { useTheme } from "../context/ThemeContext";
 import { useState, useMemo } from "react";
-import { View, Text, TextInput, Pressable, ScrollView, ActivityIndicator, Alert, StyleSheet } from "react-native";
+import { View, Text, TextInput, Pressable, ActivityIndicator, Alert, StyleSheet } from "react-native";
 import { trainerCancelReservation } from "../services/reservations";
 import { formatPrice } from "../utils/price";
 import { authErrorMessage } from "../utils/authErrors";
 import { commonStyles } from "../theme/commonStyles";
+import KeyboardScroll from "../components/KeyboardScroll";
 
 export default function TrainerCancelScreen({ route, navigation }) {
     const { colors } = useTheme();
@@ -60,7 +61,7 @@ export default function TrainerCancelScreen({ route, navigation }) {
     const valid = reason.trim().length >= 3;
 
     return (
-        <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <KeyboardScroll contentContainerStyle={styles.container} >
             <View style={styles.card}>
                 <Text style={styles.title}>
                     {reservation.date}, {reservation.startTime}–{reservation.endTime}
@@ -91,7 +92,7 @@ export default function TrainerCancelScreen({ route, navigation }) {
                     <Text style={styles.buttonText}>Cancel reservation</Text>
                 )}
             </Pressable>
-        </ScrollView>
+        </KeyboardScroll>
     );
 }
 

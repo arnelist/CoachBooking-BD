@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { View, Text, TextInput, Pressable, ActivityIndicator, ScrollView, Alert, Switch, Modal, Share, StyleSheet } from "react-native";
+import { View, Text, TextInput, Pressable, ActivityIndicator, Alert, Switch, Modal, Share, StyleSheet } from "react-native";
 import { sendPasswordResetEmail } from "firebase/auth";
 import { auth } from "../services/firebase";
 import { useAuth } from "../context/AuthContext";
@@ -14,6 +14,7 @@ import { uploadProfilePhoto, deleteProfilePhoto } from "../services/profilePhoto
 import { Ionicons } from "@expo/vector-icons";
 import { exportMyData, deleteMyAccount } from "../services/account";
 import { commonStyles } from "../theme/commonStyles";
+import KeyboardScroll from "../components/KeyboardScroll";
 
 //Settings of both roles: appearance, notifications and security and, for clients, data export and account deletion
 const PUSH_KINDS = [
@@ -130,7 +131,7 @@ export default function SettingsScreen() {
     }
 
     return (
-        <ScrollView contentContainerStyle={styles.container}>
+        <KeyboardScroll contentContainerStyle={styles.container} >
             <View style={styles.card}>
                 <View style={styles.photoRow}>
                     <Pressable onPress={handlePhoto} disabled={photoBusy}>
@@ -247,7 +248,7 @@ export default function SettingsScreen() {
                     </View>
                 </View>
             </Modal>
-        </ScrollView>
+        </KeyboardScroll>
     );
 }
 

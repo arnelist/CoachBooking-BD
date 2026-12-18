@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { View, Text, TextInput, Pressable, ActivityIndicator, Alert, ScrollView, StyleSheet } from "react-native";
+import { View, Text, TextInput, Pressable, ActivityIndicator, Alert, StyleSheet } from "react-native";
 import { useTheme } from "../context/ThemeContext";
 import { useAuth } from "../context/AuthContext";
 import { useMyReviews } from "../hooks/useMyReviews";
@@ -7,6 +7,7 @@ import { saveReview, deleteReview } from "../services/reviews";
 import { authErrorMessage } from "../utils/authErrors";
 import Stars from "../components/Stars";
 import { commonStyles } from "../theme/commonStyles";
+import KeyboardScroll from "../components/KeyboardScroll";
 
 const MAX_COMMENT = 500;
 
@@ -60,7 +61,7 @@ function ReviewForm({ route, navigation, review }) {
     }
 
     return (
-        <ScrollView contentContainerStyle={styles.container}>
+        <KeyboardScroll contentContainerStyle={styles.container} >
             <Text style={styles.title}>How was your session with {trainerName}?</Text>
 
             {review?.hidden ? (
@@ -100,7 +101,7 @@ function ReviewForm({ route, navigation, review }) {
                     <Text style={styles.dangerText}>Delete review</Text>
                 </Pressable>
             )}
-        </ScrollView>
+        </KeyboardScroll>
     );
 }
 

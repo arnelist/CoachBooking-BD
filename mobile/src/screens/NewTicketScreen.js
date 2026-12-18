@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { View, Text, TextInput, Pressable, ScrollView, ActivityIndicator, Alert, StyleSheet } from "react-native";
+import { View, Text, TextInput, Pressable, ActivityIndicator, Alert, StyleSheet } from "react-native";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "../services/firebase";
 import { useAuth } from "../context/AuthContext";
@@ -8,6 +8,7 @@ import { createTicket } from "../services/support";
 import { categoriesFor } from "../utils/support";
 import { authErrorMessage } from "../utils/authErrors";
 import { commonStyles } from "../theme/commonStyles";
+import KeyboardScroll from "../components/KeyboardScroll";
 
 const RECENT_RESERVATIONS = 10;
 //For these topics the user may point to a reservation
@@ -62,7 +63,7 @@ export default function NewTicketScreen({ navigation, route }) {
     }
 
     return (
-        <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <KeyboardScroll contentContainerStyle={styles.container} >
             <Text style={styles.label}>What is it about?</Text>
             <View style={styles.chips}>
                 {categoriesFor(profile.role).map((c) => (
@@ -119,7 +120,7 @@ export default function NewTicketScreen({ navigation, route }) {
             <Pressable style={[styles.button, !canSend && styles.buttonDisabled]} onPress={handleSend} disabled={!canSend}>
                 {sending ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.buttonText}>Send</Text>}
             </Pressable>
-        </ScrollView>
+        </KeyboardScroll>
     );
 }
 

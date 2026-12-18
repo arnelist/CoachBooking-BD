@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
-import { View, Text, TextInput, Pressable, ActivityIndicator, Alert, Modal, ScrollView, StyleSheet } from "react-native";
+import { View, Text, TextInput, Pressable, ActivityIndicator, Alert, Modal, StyleSheet } from "react-native";
 import { useTheme } from "../context/ThemeContext";
 import { useAuth } from "../context/AuthContext";
 import { replyReview } from "../services/reviews";
 import { authErrorMessage } from "../utils/authErrors";
 import TrainerReviews from "../components/TrainerReviews";
 import { commonStyles } from "../theme/commonStyles";
+import KeyboardScroll from "../components/KeyboardScroll";
 
 const MAX_REPLY = 500;
 
@@ -36,7 +37,7 @@ export default function TrainerReviewsScreen() {
     }
 
     return (
-        <ScrollView contentContainerStyle={styles.container}>
+        <KeyboardScroll contentContainerStyle={styles.container} >
             <Text style={styles.muted}>Clients see your replies under their review. Reviews hidden by an administrator are not shown here.</Text>
             <TrainerReviews
                 trainerId={user.uid}
@@ -77,7 +78,7 @@ export default function TrainerReviewsScreen() {
                     </View>
                 </View>
             </Modal>
-        </ScrollView>
+        </KeyboardScroll>
     );
 }
 
