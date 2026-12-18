@@ -12,6 +12,7 @@ import { START_OPTIONS, DURATION_OPTIONS } from "../utils/slots";
 import { authErrorMessage } from "../utils/authErrors";
 import { isOnline, OFFLINE_MESSAGE } from "../utils/network";
 import { commonStyles } from "../theme/commonStyles";
+import { usePreventRemove } from "@react-navigation/native";
 
 //Monday first (the server counts 0 = Sunday)
 const WEEKDAYS = [
@@ -22,7 +23,7 @@ const weekdayOrder = (d) => (d + 6) % 7;
 const DAYS_OFF_AHEAD = 30;
 
 //The trainer's weekly template: slots are created from it every night for the days that can be booked
-export default function ScheduleTemplateScreen() {
+export default function ScheduleTemplateScreen({ navigation }) {
     const { colors } = useTheme();
     const styles = useMemo(() => makeStyles(colors), [colors]);
     const { user } = useAuth();
@@ -37,6 +38,14 @@ export default function ScheduleTemplateScreen() {
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
     const [ruleError, setRuleError] = useState("");
+    const [dirty, setDirty] = useState(false);
+
+    usePreventRemove(dirty, ({ data }) => {
+        Alert.alert("Discard changes?", "Your template changes are not saved.", [
+            { text: "Keep editing", style: "cancel" },
+            { text: "Discard", style: "destructive", onPress: () => navigation.dispatch(data.action) },
+        ]);
+    });
 
     const today = useMemo(() => toDateKey(new Date()), []);
     const dayOffOptions = useMemo(() => getNextDays(DAYS_OFF_AHEAD)
@@ -69,6 +78,7 @@ export default function ScheduleTemplateScreen() {
             && start < timeToMinutes(r.startTime) + r.duration && timeToMinutes(r.startTime) < end);
         if (clash) return setRuleError(`${startTime}–${minutesToTime(end)} overlaps another slot of this weekday.`);
         setRules([...rules, { weekday, startTime, duration }]);
+        setDirty(true);
         setStartTime(null);
     }
 
@@ -79,6 +89,7 @@ export default function ScheduleTemplateScreen() {
         try {
             const created = await saveScheduleTemplate({ enabled, rules, daysOff });
             Alert.alert("Template saved", enabled ? `${created} new slots created for the next days.` : "Automatic slots are off.");
+            setDirty(false);
         } catch (e) {
             setError(authErrorMessage(e));
         } finally {
@@ -96,7 +107,7 @@ export default function ScheduleTemplateScreen() {
                         <Text style={styles.title}>Create slots automatically</Text>
                         <Text style={styles.muted}>Every night, free slots are created for the next 7 days from the list below. Booked slots are never changed.</Text>
                     </View>
-                    <Switch value={enabled} onValueChange={setEnabled} />
+                    <Switch value={enabled} onValueChange={(v) => { setEnabled(v); setDirty(true); }} />
                 </View>
             </View>
 
@@ -125,7 +136,7 @@ export default function ScheduleTemplateScreen() {
                     <Text style={styles.itemText}>
                         {WEEKDAYS.find((d) => d.value === r.weekday).label}  {r.startTime}–{minutesToTime(timeToMinutes(r.startTime) + r.duration)}
                     </Text>
-                    <Pressable hitSlop={10} onPress={() => setRules(rules.filter((x) => x !== r))}>
+                    <Pressable hitSlop={10} onPress={() => { setRules(rules.filter((x) => x !== r)); setDirty(true); }} >
                         <Ionicons name="trash-outline" size={20} color={colors.danger} />
                     </Pressable>
                 </View>
@@ -135,10 +146,10 @@ export default function ScheduleTemplateScreen() {
                 <Text style={styles.title}>Days off</Text>
                 <Text style={styles.muted}>No slots are created on these days and the free ones are removed. To skip a single slot, mark its day off: a deleted slot is created again at night.</Text>
                 <Select label="Add a day off" placeholder="Choose a date" options={dayOffOptions} value={dayOff}
-                    onChange={(v) => { setDaysOff([...daysOff, v].sort()); setDayOff(null); }} />
-                <View style={styles.chips}>
+                    onChange={(v) => { setDaysOff([...daysOff, v].sort()); setDayOff(null); setDirty(true); }} />
+                <View style={styles.dayOffs}>
                     {daysOff.map((d) => (
-                        <Pressable key={d} onPress={() => setDaysOff(daysOff.filter((x) => x !== d))} style={styles.dayOff}>
+                        <Pressable key={d} onPress={() => {setDaysOff(daysOff.filter((x) => x !== d)); setDirty(true); }} style={styles.dayOff}>
                             <Text style={styles.chipText}>{d}</Text>
                             <Ionicons name="close" size={14} color={colors.textMuted} />
                         </Pressable>
@@ -162,12 +173,13 @@ const makeStyles = (c) => StyleSheet.create({
     row: { flexDirection: "row", alignItems: "center", gap: 12 },
     card: { backgroundColor: c.surface, borderRadius: 10, borderWidth: 1, borderColor: c.border, padding: 16, gap: 12 },
     muted: { color: c.textMuted, fontSize: 13 },
-    chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-    chip: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 8, borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.surface },
+    chips: { flexDirection: "row", gap: 6 },
+    chip: { flex: 1, alignItems: "center", paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.surface },
     chipActive: { backgroundColor: c.primary, borderColor: c.primary },
     chipText: { color: c.text, fontWeight: "600" },
     chipTextActive: { color: c.onPrimary },
     dayOff: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 999, backgroundColor: c.surfaceAlt },
+    dayOffs: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
     item: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: c.surface, borderRadius: 8, borderWidth: 1, borderColor: c.border, padding: 12 },
     itemText: { color: c.text, fontSize: 16, fontWeight: "600" },
     outline: { borderWidth: 1, borderColor: c.borderStrong, borderRadius: 8, padding: 12, alignItems: "center" },

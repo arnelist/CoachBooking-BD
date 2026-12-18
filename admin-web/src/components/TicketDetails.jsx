@@ -4,6 +4,7 @@ import { collection, doc, getDoc, onSnapshot, orderBy, query } from "firebase/fi
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../firebase";
 import { formatPrice } from "../utils/price";
+import { categoryLabel } from "../utils/support";
 
 const replyFn = httpsCallable(functions, "replyTicket");
 const closeFn = httpsCallable(functions, "closeTicket");
@@ -93,7 +94,7 @@ export default function TicketDetails({ ticketId, onClose }) {
             </div>
 
             <dl className="details-meta">
-                <div><dt>Category</dt><dd>{ticket.category}</dd></div>
+                <div><dt>Category</dt><dd>{categoryLabel(ticket.category)}</dd></div>
                 <div><dt>Platform</dt><dd>{ticket.context?.platform || "—"}</dd></div>
                 <div><dt>App version</dt><dd>{ticket.context?.appVersion || "—"}</dd></div>
                 <div><dt>Screen</dt><dd>{ticket.context?.screen || "—"}</dd></div>

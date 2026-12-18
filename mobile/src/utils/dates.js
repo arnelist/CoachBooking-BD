@@ -70,3 +70,10 @@ export function toDate(dateKey, time) {
     const offset = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - asUtc;
     return new Date(asUtc - offset);
 }
+
+//"2026-12-21" -> "Mon, 21 Dec"
+export function formatDay(key) {
+    const [y, m, d] = key.split("-").map(Number);
+    const date = new Date(Date.UTC(y, m - 1, d));
+    return `${WEEKDAYS[date.getUTCDay()]}, ${d} ${MONTHS[m - 1]}`;
+}

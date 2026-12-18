@@ -6,6 +6,7 @@ import QRCode from "react-native-qrcode-svg";
 import { getCheckInCode, markAttendance } from "../services/reservations";
 import { authErrorMessage } from "../utils/authErrors";
 import { commonStyles } from "../theme/commonStyles";
+import { formatDay } from "../utils/dates";
 
 export default function TrainerCheckInScreen({ route, navigation }) {
     const { colors } = useTheme();
@@ -77,7 +78,7 @@ export default function TrainerCheckInScreen({ route, navigation }) {
         <ScrollView contentContainerStyle={styles.container}>
             <Text style={styles.name}>{reservation.clientName}</Text>
             <Text style={styles.muted}>
-                {reservation.date}, {reservation.startTime}–{reservation.endTime}
+                {formatDay(reservation.date)} · {reservation.startTime}–{reservation.endTime}
             </Text>
 
             <View style={styles.qrBox}>

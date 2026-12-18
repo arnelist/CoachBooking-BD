@@ -7,7 +7,7 @@ import { useAuth } from "../context/AuthContext";
 import DayPicker from "../components/DayPicker";
 import Select from "../components/Select";
 import ReservationBadges from "../components/ReservationBadges";
-import { getNextDays } from "../utils/dates";
+import { formatDay, getNextDays } from "../utils/dates";
 import { authErrorMessage } from "../utils/authErrors";
 import { openConversation } from "../services/chat";
 import { useConversations } from "../hooks/useConversations";
@@ -122,7 +122,7 @@ export default function TrainerReservationsScreen({ navigation }) {
                         )}
                         {!!item.proposal && item.status === "confirmed" && (
                             <Text style={styles.subtitle}>
-                                Waiting for the client: {item.proposal.date} {item.proposal.startTime}–{item.proposal.endTime}
+                                Waiting for the client: {formatDay(item.proposal.date)} · {item.proposal.startTime}–{item.proposal.endTime}
                             </Text>
                         )}
 
@@ -151,7 +151,7 @@ export default function TrainerReservationsScreen({ navigation }) {
                                         style={[styles.outline, styles.dark]}
                                         onPress={() => navigation.navigate("CheckIn", { reservationId: item.id })}
                                     >
-                                        <Text style={[styles.outlineText, styles.darkText]}>Check-in</Text>
+                                        <Text style={[styles.outlineText, styles.darkText]}>Check in</Text>
                                     </Pressable>
                                 )}
                             </View>

@@ -11,7 +11,7 @@ import { useConversations } from "../hooks/useConversations";
 import ReservationBadges from "../components/ReservationBadges";
 import { formatPrice } from "../utils/price";
 import { authErrorMessage } from "../utils/authErrors";
-import { toDateKey } from "../utils/dates";
+import { formatDay, toDateKey } from "../utils/dates";
 import Avatar from "../components/Avatar";
 import { useMyReviews } from "../hooks/useMyReviews";
 import Stars from "../components/Stars";
@@ -127,7 +127,7 @@ export default function ClientReservationsScreen({ navigation }) {
     function confirmNoShow(r) {
         Alert.alert(
             "Trainer did not come?",
-            `${r.date}, ${r.startTime} with ${r.trainerName}.\nYou must be at the gym. ${refundText(r)}`,
+            `${formatDay(r.date)} · ${r.startTime} with ${r.trainerName}.\nYou must be at the gym. ${refundText(r)}`,
             [
                 { text: "Cancel", style: "cancel" },
                 { text: "Report no-show", style: "destructive", onPress: () => handleNoShow(r.id) },
@@ -157,7 +157,7 @@ export default function ClientReservationsScreen({ navigation }) {
     function confirmCancel(r) {
         Alert.alert(
             "Cancel reservation?",
-            `${r.date}, ${r.startTime}-${r.endTime} with ${r.trainerName}.\n${refundText(r)}`,
+            `${formatDay(r.date)} · ${r.startTime}–${r.endTime} with ${r.trainerName}.\n${refundText(r)}`,
             [
                 { text: "Keep", style: "cancel" },
                 { text: "Cancel reservation", style: "destructive", onPress: () => handleCancel(r.id) },
@@ -213,7 +213,7 @@ export default function ClientReservationsScreen({ navigation }) {
                         <Text style={styles.waitlistTitle}>Waitlist</Text>
                         {waitlist.map((e) => (
                             <View key={e.id} style={styles.card}>
-                                <Text style={styles.title}>{e.date}, {e.startTime}–{e.endTime}</Text>
+                                <Text style={styles.title}>{formatDay(e.date)} · {e.startTime}–{e.endTime}</Text>
                                 <Text style={styles.subtitle}>{e.trainerName} · {e.locationName}</Text>
                                 <Text style={styles.subtitle}>
                                     {e.status === "offered" ? "This time is available for you. Book it before the offer runs out." : "You will get a notification if this time becomes free."}
@@ -240,7 +240,7 @@ export default function ClientReservationsScreen({ navigation }) {
                         <View style={styles.person}>
                             <Avatar uid={item.trainerId} name={item.trainerName} size={36} />
                             <View style={styles.personText}>
-                                <Text style={styles.title}>{item.date}, {item.startTime}–{item.endTime}</Text>
+                                <Text style={styles.title}>{formatDay(item.date)} · {item.startTime}–{item.endTime}</Text>
                                 <Text style={styles.subtitle}>{item.trainerName} · {item.locationName}</Text>
                             </View>
                         </View>
@@ -292,7 +292,7 @@ export default function ClientReservationsScreen({ navigation }) {
                             <View style={styles.proposal}>
                                 <Text style={styles.title}>Your trainer proposes a new time</Text>
                                 <Text style={styles.subtitle}>
-                                    {item.date} {item.startTime} → {item.proposal.date} {item.proposal.startTime}–{item.proposal.endTime}
+                                    {formatDay(item.date)} · {item.startTime} → {formatDay(item.proposal.date)} · {item.proposal.startTime}–{item.proposal.endTime}
                                 </Text>
                                 <Text style={styles.subtitle}>
                                     Answer by {item.proposal.expiresAt.toDate().toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}. The session stays at the old time until you accept.

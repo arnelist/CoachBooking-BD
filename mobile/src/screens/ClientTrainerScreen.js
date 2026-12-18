@@ -170,10 +170,6 @@ export default function ClientTrainerScreen ({ route, navigation }) {
                     </Pressable>
                 )}
 
-                <View style={styles.divided}>
-                    <TrainerReviews trainerId={trainerId} trainer={trainer} />
-                </View>
-
                 <View style={[styles.divided, styles.times]}>
                     <Text style={styles.sectionTitle}>Available times</Text>
                     <Text style={styles.small}>Select a date and available session.</Text>
@@ -210,6 +206,10 @@ export default function ClientTrainerScreen ({ route, navigation }) {
                     {creditsTotal > 0 && (
                         <Text style={styles.small}>{creditsTotal} prepaid sessions available</Text>
                     )}
+                </View>
+
+                <View style={styles.divided}>
+                    <TrainerReviews trainerId={trainerId} trainer={trainer} />
                 </View>
             </ScrollView>
 

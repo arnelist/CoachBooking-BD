@@ -7,6 +7,7 @@ import { formatPrice } from "../utils/price";
 import { authErrorMessage } from "../utils/authErrors";
 import { commonStyles } from "../theme/commonStyles";
 import KeyboardScroll from "../components/KeyboardScroll";
+import { formatDay } from "../utils/dates";
 
 export default function TrainerCancelScreen({ route, navigation }) {
     const { colors } = useTheme();
@@ -64,7 +65,7 @@ export default function TrainerCancelScreen({ route, navigation }) {
         <KeyboardScroll contentContainerStyle={styles.container} >
             <View style={styles.card}>
                 <Text style={styles.title}>
-                    {reservation.date}, {reservation.startTime}–{reservation.endTime}
+                    {formatDay(reservation.date)} · {reservation.startTime}–{reservation.endTime}
                 </Text>
                 <Text style={styles.muted}>{reservation.clientName}</Text>
             </View>

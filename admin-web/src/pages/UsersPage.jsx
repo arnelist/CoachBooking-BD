@@ -196,7 +196,7 @@ export default function UsersPage() {
                 <td>{u.firstName} {u.lastName}</td>
                 <td>{u.email}</td>
                 <td><span className="badge badge-inactive">{u.role}</span></td>
-                <td>{formatDate(u.createdAt)}</td>
+                <td className="nowrap">{formatDate(u.createdAt)}</td>
                 <td>
                   <button
                     className="btn btn-secondary btn-small"

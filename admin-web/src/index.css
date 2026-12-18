@@ -117,6 +117,7 @@ h1 { font-size: 24px; margin: 0 0 20px; }
   vertical-align: top;
 }
 .table th { font-size: 13px; color: var(--muted); font-weight: 600; background: var(--surface-alt); }
+.table td.nowrap { white-space: nowrap; }
 
 /* Forms */
 .form { display: flex; flex-direction: column; gap: 12px; }

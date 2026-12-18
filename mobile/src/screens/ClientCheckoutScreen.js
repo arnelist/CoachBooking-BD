@@ -7,6 +7,7 @@ import { paymentSheetParams } from "../utils/stripe";
 import { cancelPendingReservation } from "../services/reservations";
 import { formatPrice } from "../utils/price";
 import { commonStyles } from "../theme/commonStyles";
+import { formatDay } from "../utils/dates";
 
 //ms -> m:ss
 function formatCountdown(ms) {
@@ -87,7 +88,7 @@ export default function ClientCheckoutScreen({ route, navigation }) {
             <View style={styles.center}>
                 <Text style={styles.successTitle}>Booking confirmed</Text>
                 <Text style={styles.muted}>
-                    {reservation.trainerName} · {reservation.date}, {reservation.startTime}–{reservation.endTime}
+                    {reservation.trainerName} · {formatDay(reservation.date)} · {reservation.startTime}–{reservation.endTime}
                 </Text>
                 <Pressable style={[styles.button, styles.fullWidth]} onPress={() => navigation.popToTop()}>
                     <Text style={styles.buttonText}>Done</Text>
@@ -116,7 +117,7 @@ export default function ClientCheckoutScreen({ route, navigation }) {
                 <View style={styles.card}>
                     <Row label="Trainer" value={reservation.trainerName} />
                     <Row label="Location" value={reservation.locationName} />
-                    <Row label="Date" value={reservation.date} />
+                    <Row label="Date" value={formatDay(reservation.date)} />
                     <Row label="Time" value={`${reservation.startTime}–${reservation.endTime}`} />
                     <Row label="Hourly Rate" value={formatPrice(reservation.hourlyRateCents) + " / hour"} />
                     <Row label="Length" value={reservation.durationMinutes + " min"} />

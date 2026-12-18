@@ -88,6 +88,7 @@ export default function StatisticsPage() {
       </form>
 
       {error && <p className="error">{error}</p>}
+      {loading && !data && <p className="muted">Calculating statistics...</p>}
 
       {data && (
         <>

@@ -23,7 +23,7 @@ export default function ClientMyPackagesScreen() {
                     <View key={p.id} style={styles.card}>
                         <Text style={styles.name}>{p.trainerName}</Text>
                         <Text style={styles.credits}>{describeCredits(p.credits) || "All sessions used"}</Text>
-                        <Text style={styles.muted}>Valid until {p.expiresAt.toDate().toLocaleDateString("lt-LT")}</Text>
+                        <Text style={styles.muted}>Valid until {p.expiresAt.toDate().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</Text>
                     </View>
                 ))
             )}

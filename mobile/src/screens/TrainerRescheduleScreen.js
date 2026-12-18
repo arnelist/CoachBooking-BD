@@ -6,7 +6,7 @@ import { collection, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "../services/firebase";
 import { useAuth } from "../context/AuthContext";
 import DayPicker from "../components/DayPicker";
-import { getNextDays, timeToMinutes } from "../utils/dates";
+import { formatDay, getNextDays, timeToMinutes } from "../utils/dates";
 import { proposeReschedule } from "../services/reservations";
 import { authErrorMessage } from "../utils/authErrors";
 import { commonStyles } from "../theme/commonStyles";
@@ -98,7 +98,7 @@ export default function TrainerRescheduleScreen({ route, navigation }) {
                 <View style={styles.card}>
                     <Text style={styles.label}>Current time</Text>
                     <Text style={styles.title}>
-                        {reservation.date}, {reservation.startTime}–{reservation.endTime}
+                        {formatDay(reservation.date)} · {reservation.startTime}–{reservation.endTime}
                     </Text>
                     <Text style={styles.muted}>{reservation.clientName}</Text>
                 </View>

@@ -124,7 +124,7 @@ export default function TrainersPage() {
                   <td>{t.specialization}</td>
                   <td>{locationNames[t.locationId] ?? "—"}</td>
                   <td>{t.hourlyRateCents ? formatPrice(t.hourlyRateCents) + " / hour" : "—"}</td>
-                  <td>{formatDate(t.createdAt)}</td>
+                  <td className="nowrap">{formatDate(t.createdAt)}</td>
                   <td>
                     <span className={`badge badge-${status}`}>{STATUS_LABELS[status]}</span>
                   </td>

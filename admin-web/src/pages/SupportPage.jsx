@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { collection, limit, onSnapshot, orderBy, query, where } from "firebase/firestore";
 import { db } from "../firebase";
 import TicketDetails from "../components/TicketDetails";
+import { categoryLabel } from "../utils/support";
 
 const TABS = ["open", "answered", "closed"];
 
@@ -76,10 +77,10 @@ export default function SupportPage() {
                             <tr key={t.id} className={t.id === selectedId ? "selected" : ""}>
                                 <td>#{t.number}</td>
                                 <td>{t.subject}</td>
-                                <td>{t.category}</td>
+                                <td>{categoryLabel(t.category)}</td>
                                 <td>{t.userName}</td>
                                 <td>{t.userRole}</td>
-                                <td>{t.lastMessageAt?.toDate().toLocaleString("lt-LT") ?? "-"}</td>
+                                <td className="nowrap">{t.lastMessageAt?.toDate().toLocaleString("lt-LT") ?? "-"}</td>
                                 <td>
                                     <button 
                                         className="btn btn-secondary btn-small" 

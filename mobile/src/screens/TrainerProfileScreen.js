@@ -60,7 +60,7 @@ export default function TrainerProfileScreen({ navigation }) {
             <Text style={styles.muted}>Your name and location can only be updated by the administrator.</Text>
 
             <View style={styles.card}>
-                <View style={styles.row}>
+                <View style={styles.switchRow}>
                     <Text style={styles.label}>Sell session packages</Text>
                     <Switch value={trainer.packagesEnabled === true} onValueChange={togglePackages} disabled={savingPackages} />
                 </View>
@@ -105,7 +105,7 @@ const makeStyles = (c) => StyleSheet.create({
         padding: 16,
         gap: 14,
     },
-    row: { gap: 2 },
+    row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 2 },
     label: { fontSize: 13, color: c.textMuted, fontWeight: "600" },
     value: { fontSize: 16, color: c.text },
     button: {
@@ -119,4 +119,5 @@ const makeStyles = (c) => StyleSheet.create({
     buttonText: { color: c.text, fontWeight: "600", fontSize: 16 },
     header: { flexDirection: "row", alignItems: "center", gap: 16, marginBottom: 8 },
     headerText: { flex: 1 },
+    switchRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
 });

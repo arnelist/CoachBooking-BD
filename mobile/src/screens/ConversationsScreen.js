@@ -5,7 +5,7 @@ import { useAuth } from "../context/AuthContext";
 import { useConversations } from "../hooks/useConversations";
 import { roleFields } from "../services/chat";
 import { authErrorMessage } from "../utils/authErrors";
-import { formatMessageTime } from "../utils/dates";
+import { formatDay, formatMessageTime } from "../utils/dates";
 import Avatar from "../components/Avatar";
 import { commonStyles } from "../theme/commonStyles";
 
@@ -49,7 +49,7 @@ export default function ConversationsScreen({ navigation }) {
                         <View style={styles.text}>
                             <Text style={styles.name}>{item[otherName]}</Text>
                             <Text style={styles.session}>
-                                {item.date}, {item.startTime}–{item.endTime}
+                                {formatDay(item.date)} · {item.startTime}–{item.endTime}
                             </Text>
                             <Text style={[styles.preview, unread > 0 && styles.previewUnread]} numberOfLines={1}>
                                 {mine ? "You: " : ""}

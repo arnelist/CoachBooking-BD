@@ -58,7 +58,7 @@ export default function TrainerReviewsAdmin({ trainerId }) {
           <tbody>
             {reviews.map((r) => (
               <tr key={r.id} style={r.hidden ? { opacity: 0.5 } : undefined}>
-                <td>{formatDate(r.createdAt)}</td>
+                <td className="nowrap">{formatDate(r.createdAt)}</td>
                 <td>{r.clientName}</td>
                 <td>{"★".repeat(r.rating)}{"☆".repeat(5 - r.rating)}</td>
                 <td>

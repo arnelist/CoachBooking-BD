@@ -9,6 +9,7 @@ import { categoriesFor } from "../utils/support";
 import { authErrorMessage } from "../utils/authErrors";
 import { commonStyles } from "../theme/commonStyles";
 import KeyboardScroll from "../components/KeyboardScroll";
+import { formatDay } from "../utils/dates";
 
 const RECENT_RESERVATIONS = 10;
 //For these topics the user may point to a reservation
@@ -88,7 +89,7 @@ export default function NewTicketScreen({ navigation, route }) {
                                 onPress={() => setReservationId(reservationId === r.id ? null : r.id)}
                             >
                                 <Text style={[styles.chipText, reservationId === r.id && styles.chipTextActive]}>
-                                    {r.date} {r.startTime}
+                                    {formatDay(r.date)} · {r.startTime}
                                 </Text>
                             </Pressable>
                         ))}
